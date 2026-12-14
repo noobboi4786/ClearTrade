@@ -1,0 +1,188 @@
+<!-- Dock: slim icon rail for navigation (replaces the old wide side panel) -->
+
+<style>
+    .dock {
+      position: sticky; top: 0; height: 100vh;
+      background: var(--dock-bg);
+      border-right: var(--bw) solid var(--border);
+      display: flex; flex-direction: column; align-items: center;
+      padding: 16px 0 14px;
+      gap: 4px;
+      z-index: 40;
+    }
+
+    .dock-brand {
+      width: 46px; height: 46px; margin-bottom: 14px;
+      display: grid; place-items: center;
+      background: var(--accent); color: var(--on-accent);
+      border-radius: var(--radius-sm);
+      border: var(--bw) solid var(--accent);
+      box-shadow: var(--btn-shadow), var(--glow);
+      font-family: var(--font-display); font-weight: 800; font-size: 1.25rem; letter-spacing: -0.04em;
+      user-select: none;
+    }
+
+    .dock-nav { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 0 8px; }
+
+    .nav-btn {
+      position: relative;
+      width: 100%;
+      background: transparent;
+      border: var(--bw) solid transparent;
+      padding: 9px 2px 7px;
+      border-radius: var(--radius-sm);
+      color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      font-size: 0.64rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+      font-family: var(--font-mono);
+      transition: color 140ms, background 140ms, transform 140ms;
+    }
+    .nav-btn svg { width: 21px; height: 21px; transition: transform 160ms; }
+    .nav-btn:hover { color: var(--text); background: var(--surface-hover); }
+    .nav-btn:hover svg { transform: translateY(-2px); }
+
+    .nav-btn.active {
+      color: var(--accent);
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+    }
+    /* A notch that sticks out of the rail toward the page. */
+    .nav-btn.active::before {
+      content: ""; position: absolute; left: -9px; top: 22%; bottom: 22%; width: 4px;
+      background: var(--accent); border-radius: 0 4px 4px 0; box-shadow: var(--glow);
+    }
+
+    .nav-pill {
+      position: absolute; top: 3px; right: 5px;
+      min-width: 17px; padding: 0 4px; line-height: 16px; text-align: center;
+      font-size: 0.6rem; font-weight: 700; font-family: var(--font-mono);
+      border-radius: 99px;
+      background: var(--surface-alt); color: var(--muted);
+      border: var(--bw) solid var(--border-strong);
+    }
+    #nav-flag-count { background: var(--danger); color: var(--bg); border-color: var(--danger); }
+    .nav-btn.active .nav-pill:not(#nav-flag-count) { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+
+    /* Light themes keep a dark rail, so give it its own readable palette. */
+    [data-theme="paper"] .dock, [data-theme="pop"] .dock {
+      --muted: #b4ab96; --text: #fbf5e6; --surface-hover: rgba(255, 255, 255, 0.1); --border: rgba(255, 255, 255, 0.18); --border-strong: rgba(255, 255, 255, 0.3); --surface-alt: #2a2722;
+    }
+    [data-theme="pop"] .dock { --muted: #cfcfcf; --accent-soft: rgba(255, 79, 163, 0.22); }
+    [data-theme="paper"] .dock { --accent: #ff7a3d; --accent-soft: rgba(255, 122, 61, 0.18); --accent-border: rgba(255, 122, 61, 0.5); --on-accent: #fffaf0; }
+
+    .dock-spacer { flex: 1; }
+    .dock-foot { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 0 8px; }
+
+    @media (max-width: 860px) {
+      .dock {
+        position: fixed; top: auto; bottom: 0; left: 0; right: 0; height: auto;
+        flex-direction: row; padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+        border-right: none; border-top: var(--bw) solid var(--border);
+        overflow-x: auto;
+      }
+      .dock-brand, .dock-spacer, .dock-foot { display: none; }
+      .dock-nav { flex-direction: row; padding: 0; gap: 2px; }
+      .nav-btn { min-width: 62px; }
+      .nav-btn.active::before { left: 22%; right: 22%; top: -7px; bottom: auto; width: auto; height: 3px; border-radius: 0 0 4px 4px; }
+    }
+</style>
+
+    <aside class="dock">
+      <div class="dock-brand" title="Back to the ClearTrade home page" style="cursor:pointer" onclick="location.href='/'">CT</div>
+
+      <nav class="dock-nav">
+        <button class="nav-btn active" data-view="dashboard" title="Trading desk" onclick="switchView('dashboard', this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 17l5-6 4 3 5-7 4 4"></path><path d="M3 21h18"></path>
+          </svg>
+          Desk
+        </button>
+        <button class="nav-btn" data-view="modules" title="My modules" onclick="switchView('modules', this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+          </svg>
+          Learn
+          <span id="nav-mod-count" class="nav-pill"></span>
+        </button>
+        <button class="nav-btn" data-view="candles" title="Candle analysis" onclick="switchView('candles', this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="7" y1="3" x2="7" y2="21"></line>
+            <rect x="4.5" y="8" width="5" height="8" rx="1"></rect>
+            <line x1="17" y1="5" x2="17" y2="19"></line>
+            <rect x="14.5" y="9" width="5" height="6" rx="1"></rect>
+          </svg>
+          Candles
+        </button>
+        <button class="nav-btn" data-view="practice" title="Practice trading" onclick="switchView('practice', this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4.5"></circle><circle cx="12" cy="12" r="0.8"></circle>
+          </svg>
+          Practice
+        </button>
+        <button class="nav-btn" data-view="tutor" title="AI tutor" onclick="switchView('tutor', this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+          </svg>
+          Tutor
+        </button>
+        <button class="nav-btn" data-view="flagged" title="Flagged responses" onclick="switchView('flagged', this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 22V4"></path><path d="M4 4h13l-2 4 2 4H4"></path>
+          </svg>
+          Flagged
+          <span id="nav-flag-count" class="nav-pill" style="display: none;"></span>
+        </button>
+        <button class="nav-btn" data-view="faq" title="Common Q&A" onclick="switchView('faq', this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+          Q&amp;A
+        </button>
+        <button class="nav-btn" data-view="progress" title="Progress & privacy" onclick="switchView('progress', this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+          Privacy
+        </button>
+      </nav>
+
+      <div class="dock-spacer"></div>
+      <div class="dock-foot">
+        <button class="nav-btn" title="Theme Studio (or press T)" onclick="openThemeStudio()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="13.5" cy="6.5" r="1.5"></circle><circle cx="17.5" cy="10.5" r="1.5"></circle><circle cx="8.5" cy="7.5" r="1.5"></circle><circle cx="6.5" cy="12.5" r="1.5"></circle>
+            <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.5-.7 1.5-1.5 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.8.7-1.5 1.5-1.5H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.8-10-8.8z"></path>
+          </svg>
+          Theme
+        </button>
+      </div>
+    </aside>
+
+<script>
+    const VIEW_META = {
+      dashboard: ["Trading desk", "Dashboard"],
+      modules:   ["Your curriculum", "My modules"],
+      candles:   ["Chart literacy", "Candle analysis"],
+      practice:  ["Paper money", "Practice trading"],
+      tutor:     ["Ask anything", "AI tutor"],
+      flagged:   ["Quality control", "Flagged responses"],
+      faq:       ["Myths & answers", "Common Q&A"],
+      progress:  ["Your data", "Progress & privacy"],
+    };
+
+    function switchView(viewName, btnEl) {
+      document.querySelectorAll("section[id^='view-']").forEach(s => s.style.display = "none");
+      document.getElementById("view-" + viewName).style.display = "block";
+      document.querySelectorAll(".dock-nav .nav-btn").forEach(b => b.classList.remove("active"));
+      if (!btnEl) btnEl = document.querySelector(`.dock-nav .nav-btn[data-view="${viewName}"]`);
+      if (btnEl) btnEl.classList.add("active");
+      const meta = VIEW_META[viewName] || ["", viewName];
+      document.getElementById("deck-kicker").textContent = meta[0];
+      document.getElementById("deck-name").textContent = meta[1];
+      renderAll();
+      window.scrollTo({ top: 0 });
+    }
+</script>

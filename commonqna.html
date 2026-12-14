@@ -1,0 +1,112 @@
+<!-- Common Q&A tab -->
+
+<style>
+    /* Common Q&A Accordion */
+    .faq-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 8px;
+      background: var(--surface);
+      overflow: hidden;
+      transition: border-color var(--transition);
+    }
+
+    .faq-item:hover {
+      border-color: var(--border-strong);
+    }
+
+    .faq-q {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      padding: 10px 13px;
+      font-weight: 600;
+      font-size: 0.86rem;
+      color: var(--text);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      transition: background var(--transition);
+    }
+
+    .faq-q:hover { background: var(--surface-alt); }
+
+    .faq-a {
+      padding: 11px 13px;
+      border-top: 1px dashed var(--border);
+      background: var(--surface-alt);
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      animation: fadeSlideUp 160ms ease-out;
+    }
+
+    .faq-badge {
+      font-size: 0.72rem;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+</style>
+
+      <section id="view-faq" style="display: none;">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Beginner Trader Q&amp;A Knowledge Base</div>
+              <div class="muted">Pre-answered common questions — click any question to reveal the answer</div>
+            </div>
+            <input id="faq-search" style="max-width: 260px;" placeholder="Filter questions..." oninput="renderFaqs()" />
+          </div>
+          <div id="faq-full-list"></div>
+        </div>
+      </section>
+
+<script>
+    const openFaqs = {};
+
+    function toggleFaq(id) {
+      openFaqs[id] = !openFaqs[id];
+      renderFaqs();
+    }
+
+    function renderFaqs() {
+      if (!appState) return;
+      const faqs = appState.faqs || [];
+      const query = (document.getElementById("faq-search")?.value || "").trim().toLowerCase();
+
+      const fullEl = document.getElementById("faq-full-list");
+      if (fullEl) {
+        const filtered = faqs.filter(f =>
+          !query ||
+          f.question.toLowerCase().includes(query) ||
+          f.answer.toLowerCase().includes(query) ||
+          f.category.toLowerCase().includes(query)
+        );
+        fullEl.innerHTML = filtered.length
+          ? filtered.map(f => `
+              <div class="faq-item">
+                <button type="button" class="faq-q" onclick="toggleFaq('${f.id}')">
+                  <span>${escapeHtml(f.question)}</span>
+                  <span style="display:flex; align-items:center; gap:8px;">
+                    <span class="faq-badge">${escapeHtml(f.category)}</span>
+                    <span class="muted">${openFaqs[f.id] ? "▲" : "▼"}</span>
+                  </span>
+                </button>
+                ${openFaqs[f.id] ? `
+                  <div class="faq-a">
+                    <p>${escapeHtml(f.answer)}</p>
+                    <p style="margin-top:6px;"><strong>Takeaway:</strong> ${escapeHtml(f.takeaway)}</p>
+                  </div>
+                ` : ""}
+              </div>
+            `).join("")
+          : `<div class="muted">No matching questions found.</div>`;
+      }
+    }
+</script>

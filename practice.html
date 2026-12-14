@@ -1,0 +1,55 @@
+<!-- Practice trading tab: paper positions and order history -->
+
+<style>
+    .side-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+
+    .side-buy { background: var(--success-soft); color: var(--success); }
+    .side-sell { background: var(--danger-soft); color: var(--danger); }
+</style>
+
+      <section id="view-practice" style="display: none;">
+        <div class="card">
+          <div class="card-title" style="margin-bottom: 10px;">Paper Trading Positions &amp; Order History</div>
+          <div id="positions-table"></div>
+          <div id="orders-table" style="margin-top: 20px;"></div>
+        </div>
+      </section>
+
+<script>
+    function renderPractice() {
+      const acct = appState.paper_account;
+      const posEntries = Object.entries(acct.positions || {});
+
+      document.getElementById("positions-table").innerHTML = posEntries.length
+        ? `<table><thead><tr><th>Symbol</th><th>Shares</th><th>Avg Entry</th><th>Stop-Loss</th><th>Take-Profit</th></tr></thead><tbody>${
+            posEntries.map(([s, p]) => `<tr>
+              <td class="mono"><strong>${escapeHtml(s)}</strong></td>
+              <td class="mono">${p.shares}</td>
+              <td class="mono">$${Number(p.avg_cost).toFixed(2)}</td>
+              <td class="mono" style="color:var(--danger);">${p.stop_loss ? "$" + Number(p.stop_loss).toFixed(2) : "—"}</td>
+              <td class="mono" style="color:var(--success);">${p.take_profit ? "$" + Number(p.take_profit).toFixed(2) : "—"}</td>
+            </tr>`).join("")
+          }</tbody></table>`
+        : `<p class="muted">No open paper positions yet.</p>`;
+
+      document.getElementById("orders-table").innerHTML = acct.orders.length
+        ? `<table><thead><tr><th>Time</th><th>Side</th><th>Symbol</th><th>Qty</th><th>Price</th><th>SL / TP</th><th>Note</th></tr></thead><tbody>${
+            acct.orders.map(o => `<tr>
+              <td class="muted">${escapeHtml(o.timestamp)}</td>
+              <td><span class="side-pill ${o.side === "BUY" ? "side-buy" : "side-sell"}">${o.side}</span></td>
+              <td class="mono"><strong>${escapeHtml(o.symbol)}</strong></td>
+              <td class="mono">${o.quantity}</td>
+              <td class="mono">$${Number(o.price).toFixed(2)}</td>
+              <td class="mono">${o.stop_loss ? "SL $" + Number(o.stop_loss).toFixed(2) : "—"} / ${o.take_profit ? "TP $" + Number(o.take_profit).toFixed(2) : "—"}</td>
+              <td class="muted">${escapeHtml(o.trigger_reason || "Manual Order")}</td>
+            </tr>`).join("")
+          }</tbody></table>`
+        : `<p class="muted">No paper orders placed yet.</p>`;
+    }
+</script>

@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="midnight">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClearTrade — Personalized Trading Learning & Paper Practice</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,800&family=IBM+Plex+Mono:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&family=Space+Mono:wght@400;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <script>
+    // Apply the saved theme before first paint so there is no flash.
+    (function () {
+      var t = localStorage.getItem("cleartrade_theme");
+      if (t === "dark") t = "midnight";
+      if (t === "light") t = "glacier";
+      document.documentElement.setAttribute("data-theme", t || "midnight");
+    })();
+  </script>
+  <script>
+    // Hide the desk until we know the user is logged in (removed again by the guard below).
+    document.documentElement.classList.add("auth-pending");
+  </script>
+  <style>
+    html.auth-pending body { visibility: hidden; }
+    /* =====================================================================
+     * THEMES — every colour, font, corner and shadow in the app comes from
+     * these variables, so adding a theme = adding one block here + one entry
+     * in the THEMES list in the script below.
+     * ===================================================================*/
+    :root, [data-theme] {
+      --bg-size: auto;
+      --bg: #070b14; --bg-image: radial-gradient(1200px 500px at 85% -10%, rgba(45, 212, 191, 0.10), transparent 60%), radial-gradient(900px 500px at -5% 110%, rgba(99, 102, 241, 0.10), transparent 60%);
+      --surface: #0f1626; --surface-alt: #141d31; --surface-hover: #1a2540;
+      --dock-bg: #0a101d; --deck-bg: rgba(7, 11, 20, 0.82);
+      --text: #eaf0fb; --text-secondary: #c2cde0; --muted: #8392ad;
+      --border: #1f2b44; --border-strong: #33456a;
+      --accent: #2dd4bf; --accent-hover: #5eead4; --accent-soft: rgba(45, 212, 191, 0.12); --accent-border: rgba(45, 212, 191, 0.38); --on-accent: #04201c;
+      --success: #34d399; --success-soft: rgba(52, 211, 153, 0.13); --success-border: rgba(52, 211, 153, 0.4);
+      --danger: #fb7185; --danger-soft: rgba(251, 113, 133, 0.13); --danger-border: rgba(251, 113, 133, 0.4);
+      --warn: #fbbf24; --warn-soft: rgba(251, 191, 36, 0.12); --warn-border: rgba(251, 191, 36, 0.35);
+      --font-body: "DM Sans", system-ui, "Segoe UI", sans-serif;
+      --font-display: "Space Grotesk", "DM Sans", sans-serif;
+      --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+      --display-weight: 700; --display-tracking: -0.02em; --display-case: none;
+      --radius: 18px; --radius-sm: 11px; --bw: 1px;
+      --card-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.7); --btn-shadow: none; --glow: none;
+      --chart-bg: #0a1120; --chart-grid: rgba(148, 163, 184, 0.10); --chart-text: #8392ad; --chart-cross: rgba(203, 213, 225, 0.5); --chart-tag: #3a4a6b;
+      --up: #34d399; --down: #fb7185; --entry: #60a5fa;
+      --overlay: none; --scheme: dark; --tv: dark; --modal-dim: rgba(2, 6, 14, 0.7);
+    }
+
+    [data-theme="glacier"] {
+      --bg: #eef3fa; --bg-image: radial-gradient(900px 420px at 100% -10%, rgba(99, 102, 241, 0.13), transparent 60%), radial-gradient(800px 420px at -5% 105%, rgba(56, 189, 248, 0.16), transparent 60%);
+      --surface: #ffffff; --surface-alt: #f4f7fc; --surface-hover: #e8eef8;
+      --dock-bg: #ffffff; --deck-bg: rgba(238, 243, 250, 0.85);
+      --text: #0f1a30; --text-secondary: #33415e; --muted: #667391;
+      --border: #dbe3f0; --border-strong: #bcc9e0;
+      --accent: #4f46e5; --accent-hover: #4338ca; --accent-soft: #eceafd; --accent-border: #c4c0f7; --on-accent: #ffffff;
+      --success: #047857; --success-soft: #e3f7ee; --success-border: #9fdcc2;
+      --danger: #be123c; --danger-soft: #fde7ec; --danger-border: #f2a3b5;
+      --warn: #92400e; --warn-soft: #fef3c7; --warn-border: #fcd34d;
+      --font-display: "Space Grotesk", "DM Sans", sans-serif;
+      --radius: 20px; --radius-sm: 12px;
+      --card-shadow: 0 12px 30px -14px rgba(40, 60, 120, 0.28);
+      --chart-bg: #ffffff; --chart-grid: rgba(15, 26, 48, 0.07); --chart-text: #667391; --chart-cross: rgba(51, 65, 94, 0.5); --chart-tag: #33415e;
+      --up: #059669; --down: #e11d48; --entry: #4f46e5;
+      --scheme: light; --tv: light; --modal-dim: rgba(15, 26, 48, 0.45);
+    }
+
+    [data-theme="paper"] {
+      --bg: #f3ecdc; --bg-image: repeating-linear-gradient(0deg, transparent 0 31px, rgba(120, 90, 40, 0.06) 31px 32px);
+      --surface: #fbf7ec; --surface-alt: #f1e9d6; --surface-hover: #ebe1c9;
+      --dock-bg: #1c1a17; --deck-bg: rgba(243, 236, 220, 0.9);
+      --text: #1d1a15; --text-secondary: #3d372d; --muted: #7b7260;
+      --border: #d6cbb0; --border-strong: #1d1a15;
+      --accent: #c2410c; --accent-hover: #9a3412; --accent-soft: #fbe3d2; --accent-border: #e9a87c; --on-accent: #fffaf0;
+      --success: #2f6b3a; --success-soft: #dcead7; --success-border: #9bc29b;
+      --danger: #a61e2b; --danger-soft: #f6d9d6; --danger-border: #d99a94;
+      --warn: #8a5a00; --warn-soft: #f7e8b8; --warn-border: #d9b955;
+      --font-body: "DM Sans", Georgia, serif;
+      --font-display: "Fraunces", Georgia, serif;
+      --display-weight: 800; --display-tracking: -0.015em;
+      --radius: 4px; --radius-sm: 3px; --bw: 1px;
+      --card-shadow: 4px 4px 0 rgba(29, 26, 21, 0.14);
+      --chart-bg: #fbf7ec; --chart-grid: rgba(29, 26, 21, 0.09); --chart-text: #7b7260; --chart-cross: rgba(29, 26, 21, 0.55); --chart-tag: #3d372d;
+      --up: #2f6b3a; --down: #a61e2b; --entry: #1d4f91;
+      --scheme: light; --tv: light; --modal-dim: rgba(29, 26, 21, 0.5);
+    }
+
+    [data-theme="terminal"] {
+      --bg: #080600; --bg-image: none;
+      --surface: #0e0b02; --surface-alt: #151004; --surface-hover: #1f1807;
+      --dock-bg: #060400; --deck-bg: rgba(8, 6, 0, 0.92);
+      --text: #ffc233; --text-secondary: #e0a41f; --muted: #9a7414;
+      --border: #3a2c06; --border-strong: #8a6a10;
+      --accent: #ffb000; --accent-hover: #ffd15c; --accent-soft: rgba(255, 176, 0, 0.12); --accent-border: rgba(255, 176, 0, 0.5); --on-accent: #120d00;
+      --success: #7dff6a; --success-soft: rgba(125, 255, 106, 0.1); --success-border: rgba(125, 255, 106, 0.45);
+      --danger: #ff5a4d; --danger-soft: rgba(255, 90, 77, 0.12); --danger-border: rgba(255, 90, 77, 0.5);
+      --warn: #ffd15c; --warn-soft: rgba(255, 209, 92, 0.1); --warn-border: rgba(255, 209, 92, 0.4);
+      --font-body: "Space Mono", "IBM Plex Mono", Consolas, monospace;
+      --font-display: "Space Mono", "IBM Plex Mono", Consolas, monospace;
+      --font-mono: "Space Mono", "IBM Plex Mono", Consolas, monospace;
+      --display-weight: 700; --display-tracking: 0.02em; --display-case: uppercase;
+      --radius: 0px; --radius-sm: 0px; --bw: 1px;
+      --card-shadow: 0 0 0 1px rgba(255, 176, 0, 0.08), 0 0 24px -8px rgba(255, 176, 0, 0.25); --glow: 0 0 8px rgba(255, 176, 0, 0.55);
+      --chart-bg: #080600; --chart-grid: rgba(255, 176, 0, 0.12); --chart-text: #b8870f; --chart-cross: rgba(255, 194, 51, 0.6); --chart-tag: #6b4f0a;
+      --up: #7dff6a; --down: #ff5a4d; --entry: #ffb000;
+      --overlay: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px);
+      --scheme: dark; --tv: dark; --modal-dim: rgba(0, 0, 0, 0.8);
+    }
+
+    [data-theme="neon"] {
+      --bg: #0a0518; --bg-image: radial-gradient(800px 480px at 90% -10%, rgba(255, 46, 151, 0.22), transparent 62%), radial-gradient(800px 520px at -5% 105%, rgba(0, 229, 255, 0.17), transparent 62%), linear-gradient(transparent 94%, rgba(168, 85, 247, 0.09) 95%), linear-gradient(90deg, transparent 94%, rgba(168, 85, 247, 0.09) 95%);
+      --surface: #120a2b; --surface-alt: #190f3a; --surface-hover: #241552;
+      --dock-bg: #0d0720; --deck-bg: rgba(10, 5, 24, 0.82);
+      --text: #f6eeff; --text-secondary: #d4c3f5; --muted: #9a85c7;
+      --border: #2e1a63; --border-strong: #5b34b8;
+      --accent: #ff2e97; --accent-hover: #ff6ab8; --accent-soft: rgba(255, 46, 151, 0.14); --accent-border: rgba(255, 46, 151, 0.55); --on-accent: #ffffff;
+      --success: #00f0b5; --success-soft: rgba(0, 240, 181, 0.12); --success-border: rgba(0, 240, 181, 0.5);
+      --danger: #ff4d6d; --danger-soft: rgba(255, 77, 109, 0.14); --danger-border: rgba(255, 77, 109, 0.5);
+      --warn: #ffe14d; --warn-soft: rgba(255, 225, 77, 0.1); --warn-border: rgba(255, 225, 77, 0.4);
+      --font-display: "Syne", "DM Sans", sans-serif;
+      --display-weight: 800; --display-tracking: -0.01em;
+      --radius: 16px; --radius-sm: 10px; --bw: 1px;
+      --card-shadow: 0 0 0 1px rgba(168, 85, 247, 0.16), 0 14px 40px -14px rgba(168, 85, 247, 0.5); --glow: 0 0 14px rgba(255, 46, 151, 0.6);
+      --chart-bg: #0d0720; --chart-grid: rgba(168, 85, 247, 0.16); --chart-text: #9a85c7; --chart-cross: rgba(0, 229, 255, 0.65); --chart-tag: #4a2a96;
+      --up: #00f0b5; --down: #ff4d6d; --entry: #00e5ff;
+      --scheme: dark; --tv: dark; --modal-dim: rgba(5, 2, 14, 0.78);
+    }
+
+    [data-theme="blueprint"] {
+      --bg: #0b3a6e; --bg-image: linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px), linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+      --bg-size: 96px 96px, 96px 96px, 16px 16px, 16px 16px;
+      --surface: rgba(9, 48, 92, 0.92); --surface-alt: rgba(8, 40, 80, 0.9); --surface-hover: rgba(18, 70, 128, 0.95);
+      --dock-bg: #082f5a; --deck-bg: rgba(11, 58, 110, 0.9);
+      --text: #f2f8ff; --text-secondary: #cfe3fb; --muted: #8fb4de;
+      --border: rgba(207, 227, 251, 0.35); --border-strong: rgba(207, 227, 251, 0.8);
+      --accent: #ffe14d; --accent-hover: #fff08a; --accent-soft: rgba(255, 225, 77, 0.13); --accent-border: rgba(255, 225, 77, 0.6); --on-accent: #1a2f00;
+      --success: #7af0b8; --success-soft: rgba(122, 240, 184, 0.13); --success-border: rgba(122, 240, 184, 0.55);
+      --danger: #ff9b8a; --danger-soft: rgba(255, 155, 138, 0.14); --danger-border: rgba(255, 155, 138, 0.55);
+      --warn: #ffe14d; --warn-soft: rgba(255, 225, 77, 0.12); --warn-border: rgba(255, 225, 77, 0.5);
+      --font-display: "Space Mono", "IBM Plex Mono", monospace;
+      --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+      --display-weight: 700; --display-tracking: 0.01em; --display-case: uppercase;
+      --radius: 2px; --radius-sm: 2px; --bw: 1px;
+      --card-shadow: none;
+      --chart-bg: #082f5a; --chart-grid: rgba(207, 227, 251, 0.18); --chart-text: #a9c8ee; --chart-cross: rgba(255, 255, 255, 0.7); --chart-tag: #0f4d8f;
+      --up: #7af0b8; --down: #ff9b8a; --entry: #ffe14d;
+      --scheme: dark; --tv: dark; --modal-dim: rgba(4, 22, 44, 0.75);
+    }
+
+    [data-theme="pop"] {
+      --bg: #ffd84d; --bg-image: radial-gradient(rgba(0, 0, 0, 0.14) 1.4px, transparent 1.6px);
+      --bg-size: 22px 22px;
+      --surface: #ffffff; --surface-alt: #fff4c2; --surface-hover: #ffe785;
+      --dock-bg: #111111; --deck-bg: #ffd84d;
+      --text: #111111; --text-secondary: #222222; --muted: #55504a;
+      --border: #111111; --border-strong: #111111;
+      --accent: #ff4fa3; --accent-hover: #ff2f92; --accent-soft: #ffd3e8; --accent-border: #111111; --on-accent: #111111;
+      --success: #00855f; --success-soft: #b8f5df; --success-border: #111111;
+      --danger: #d4162f; --danger-soft: #ffd0d6; --danger-border: #111111;
+      --warn: #7a4b00; --warn-soft: #fff0b3; --warn-border: #111111;
+      --font-display: "Syne", "DM Sans", sans-serif;
+      --display-weight: 800; --display-tracking: -0.01em;
+      --radius: 14px; --radius-sm: 9px; --bw: 3px;
+      --card-shadow: 6px 6px 0 #111111; --btn-shadow: 3px 3px 0 #111111;
+      --chart-bg: #ffffff; --chart-grid: rgba(17, 17, 17, 0.12); --chart-text: #333333; --chart-cross: #111111; --chart-tag: #111111;
+      --up: #00a876; --down: #e5173a; --entry: #2457ff;
+      --scheme: light; --tv: light; --modal-dim: rgba(17, 17, 17, 0.55);
+    }
+
+    [data-theme="forest"] {
+      --bg: #0b1510; --bg-image: radial-gradient(1000px 520px at 15% -10%, rgba(163, 230, 53, 0.10), transparent 60%), radial-gradient(800px 500px at 105% 105%, rgba(34, 197, 94, 0.10), transparent 60%);
+      --surface: #11201a; --surface-alt: #16291f; --surface-hover: #1d3628;
+      --dock-bg: #0d1a13; --deck-bg: rgba(11, 21, 16, 0.85);
+      --text: #e9f5e4; --text-secondary: #c5dcbc; --muted: #86a28a;
+      --border: #22392b; --border-strong: #3a5c46;
+      --accent: #b6f23a; --accent-hover: #d2ff6a; --accent-soft: rgba(182, 242, 58, 0.12); --accent-border: rgba(182, 242, 58, 0.42); --on-accent: #142300;
+      --success: #4ade80; --success-soft: rgba(74, 222, 128, 0.12); --success-border: rgba(74, 222, 128, 0.42);
+      --danger: #fb923c; --danger-soft: rgba(251, 146, 60, 0.13); --danger-border: rgba(251, 146, 60, 0.45);
+      --warn: #fde047; --warn-soft: rgba(253, 224, 71, 0.1); --warn-border: rgba(253, 224, 71, 0.35);
+      --font-display: "Fraunces", Georgia, serif;
+      --display-weight: 800; --display-tracking: -0.01em;
+      --radius: 26px; --radius-sm: 14px; --bw: 1px;
+      --card-shadow: 0 14px 34px -16px rgba(0, 0, 0, 0.8);
+      --chart-bg: #0d1a13; --chart-grid: rgba(182, 242, 58, 0.09); --chart-text: #86a28a; --chart-cross: rgba(210, 255, 106, 0.55); --chart-tag: #3a5c46;
+      --up: #4ade80; --down: #fb923c; --entry: #b6f23a;
+      --scheme: dark; --tv: dark; --modal-dim: rgba(3, 10, 6, 0.75);
+    }
+
+    [data-theme="sunset"] {
+      --bg: #1c0f24; --bg-image: linear-gradient(180deg, rgba(255, 94, 98, 0.18) 0%, rgba(255, 153, 102, 0.10) 28%, transparent 60%);
+      --surface: #2a1634; --surface-alt: #331b40; --surface-hover: #422350;
+      --dock-bg: #170b1e; --deck-bg: rgba(28, 15, 36, 0.8);
+      --text: #fff1ea; --text-secondary: #f1d3d0; --muted: #c09ab0;
+      --border: #4a2a5a; --border-strong: #7a4a8a;
+      --accent: #ff8a5c; --accent-hover: #ffa883; --accent-soft: rgba(255, 138, 92, 0.15); --accent-border: rgba(255, 138, 92, 0.5); --on-accent: #2a0f00;
+      --success: #5eead4; --success-soft: rgba(94, 234, 212, 0.12); --success-border: rgba(94, 234, 212, 0.42);
+      --danger: #ff6b8a; --danger-soft: rgba(255, 107, 138, 0.14); --danger-border: rgba(255, 107, 138, 0.5);
+      --warn: #ffd166; --warn-soft: rgba(255, 209, 102, 0.12); --warn-border: rgba(255, 209, 102, 0.4);
+      --font-display: "Syne", "DM Sans", sans-serif;
+      --display-weight: 800; --display-tracking: -0.01em;
+      --radius: 22px; --radius-sm: 12px;
+      --card-shadow: 0 16px 36px -16px rgba(255, 94, 98, 0.35);
+      --chart-bg: #200f2a; --chart-grid: rgba(255, 190, 170, 0.10); --chart-text: #c09ab0; --chart-cross: rgba(255, 210, 190, 0.6); --chart-tag: #6a3a7a;
+      --up: #5eead4; --down: #ff6b8a; --entry: #ffd166;
+      --scheme: dark; --tv: dark; --modal-dim: rgba(14, 5, 20, 0.75);
+    }
+
+    /* =====================================================================
+     * BASE
+     * ===================================================================*/
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { color-scheme: var(--scheme); }
+
+    body {
+      font-family: var(--font-body);
+      background-color: var(--bg);
+      background-image: var(--bg-image);
+      background-size: var(--bg-size, auto);
+      background-attachment: fixed;
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    /* Optional full-screen texture (scanlines on the terminal theme). */
+    body::after {
+      content: "";
+      position: fixed; inset: 0;
+      background: var(--overlay);
+      pointer-events: none;
+      z-index: 90;
+    }
+
+    .mono, input[type="number"] { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    button { font-family: inherit; cursor: pointer; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    ::selection { background: var(--accent); color: var(--on-accent); }
+
+    /* =====================================================================
+     * APP SHELL — a slim dock on the left, a "deck bar" on top of the stage
+     * ===================================================================*/
+    .app { display: grid; grid-template-columns: 92px minmax(0, 1fr); min-height: 100vh; }
+    .stage { min-width: 0; display: flex; flex-direction: column; }
+
+    .tape {
+      overflow: hidden;
+      white-space: nowrap;
+      border-bottom: var(--bw) solid var(--border);
+      background: var(--warn-soft);
+      color: var(--warn);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 6px 0;
+    }
+    .tape-track { display: inline-block; padding-left: 100%; animation: tape 48s linear infinite; }
+    .tape:hover .tape-track { animation-play-state: paused; }
+    .tape-track span { margin-right: 56px; }
+    .tape-track span::before { content: "◆"; margin-right: 12px; opacity: 0.7; }
+    @keyframes tape { to { transform: translateX(-100%); } }
+    @media (prefers-reduced-motion: reduce) { .tape-track { animation: none; padding-left: 12px; } }
+
+    .deck {
+      position: sticky; top: 0; z-index: 30;
+      display: flex; align-items: center; justify-content: space-between; gap: 18px;
+      padding: 14px 28px;
+      background: var(--deck-bg);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border-bottom: var(--bw) solid var(--border);
+    }
+    .deck-title { min-width: 0; }
+    .deck-kicker { font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+    .deck-name {
+      font-family: var(--font-display); font-weight: var(--display-weight);
+      letter-spacing: var(--display-tracking); text-transform: var(--display-case);
+      font-size: 1.55rem; line-height: 1.15; color: var(--text);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .deck-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+
+    .stat-chip {
+      display: flex; flex-direction: column; justify-content: center;
+      padding: 6px 14px;
+      border: var(--bw) solid var(--border);
+      background: var(--surface);
+      border-radius: var(--radius-sm);
+      min-width: 128px;
+    }
+    .stat-chip small { font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+    .stat-chip b { font-family: var(--font-mono); font-size: 0.95rem; font-weight: 700; color: var(--text); }
+    .stat-chip.up b { color: var(--success); }
+    .stat-chip.down b { color: var(--danger); }
+
+    .main { padding: 26px 28px 56px; width: 100%; max-width: 1560px; margin: 0 auto; }
+
+    section[id^="view-"] { animation: rise 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+    @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+    /* =====================================================================
+     * SHARED COMPONENTS (cards, buttons, inputs…) — used by every tab
+     * ===================================================================*/
+    .card {
+      background: var(--surface);
+      border: var(--bw) solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      box-shadow: var(--card-shadow);
+      transition: border-color 160ms, transform 160ms, box-shadow 160ms;
+    }
+    .card:hover { border-color: var(--border-strong); }
+
+    .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; gap: 12px; }
+    .card-title {
+      font-family: var(--font-display); font-weight: var(--display-weight);
+      letter-spacing: var(--display-tracking); text-transform: var(--display-case);
+      font-size: 1.12rem; color: var(--text);
+    }
+    .muted { color: var(--muted); font-size: 0.82rem; }
+
+    .btn {
+      border: var(--bw) solid var(--border-strong);
+      background: var(--surface-alt);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.84rem; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      transition: transform 120ms, background 160ms, border-color 160ms, box-shadow 120ms;
+      box-shadow: var(--btn-shadow);
+      text-transform: var(--display-case);
+    }
+    .btn:hover { background: var(--surface-hover); border-color: var(--accent); transform: translate(-1px, -1px); }
+    .btn:active { transform: translate(1px, 1px); box-shadow: none; }
+    .btn:focus-visible, .nav-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: var(--btn-shadow), var(--glow); }
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+    .btn-buy, .btn-sell {
+      flex: 1; padding: 13px 14px; font-size: 0.95rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+      color: #fff; border-color: transparent;
+    }
+    .btn-buy { background: var(--success); color: var(--bg); }
+    .btn-buy:hover { background: var(--success); border-color: #fff; filter: brightness(1.12); }
+    .btn-sell { background: var(--danger); color: var(--bg); }
+    .btn-sell:hover { background: var(--danger); border-color: #fff; filter: brightness(1.12); }
+    [data-theme="glacier"] .btn-buy, [data-theme="glacier"] .btn-sell,
+    [data-theme="paper"] .btn-buy, [data-theme="paper"] .btn-sell,
+    [data-theme="pop"] .btn-buy, [data-theme="pop"] .btn-sell { color: #fff; }
+    [data-theme="pop"] .btn-buy, [data-theme="pop"] .btn-sell { border-color: #111; }
+
+    .btn-sm { padding: 5px 11px; font-size: 0.76rem; }
+
+    input, select, textarea {
+      width: 100%; padding: 9px 12px;
+      border: var(--bw) solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-family: inherit; font-size: 0.88rem;
+      background: var(--surface-alt); color: var(--text);
+      transition: border-color 160ms, box-shadow 160ms;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    input::placeholder, textarea::placeholder { color: var(--muted); opacity: 0.7; }
+    select { cursor: pointer; font-weight: 600; }
+    select option, select optgroup { background: var(--surface); color: var(--text); }
+
+    label { display: block; font-size: 0.74rem; font-weight: 600; margin-bottom: 5px; color: var(--text-secondary); letter-spacing: 0.02em; }
+    .field { margin-bottom: 12px; }
+    .check-row { display: flex; align-items: center; gap: 9px; font-size: 0.86rem; margin-bottom: 8px; cursor: pointer; color: var(--text-secondary); font-weight: 500; }
+    .check-row input { width: auto; accent-color: var(--accent); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 8px; }
+    th { text-align: left; padding: 9px 10px; border-bottom: 2px solid var(--border-strong); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; font-family: var(--font-mono); }
+    td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); }
+    tr:hover td { background: var(--surface-alt); }
+
+    /* =====================================================================
+     * MODALS & TOAST
+     * ===================================================================*/
+    .modal-backdrop {
+      position: fixed; inset: 0; background: var(--modal-dim);
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; z-index: 80; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface); border-radius: var(--radius);
+      max-width: 580px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 26px;
+      border: var(--bw) solid var(--border-strong); box-shadow: var(--card-shadow), 0 30px 60px -20px rgba(0, 0, 0, 0.6);
+      animation: rise 220ms ease-out;
+    }
+    .modal.wide { max-width: 860px; }
+
+    .toast {
+      position: fixed; bottom: 22px; right: 22px; z-index: 95;
+      background: var(--text); color: var(--bg);
+      border: var(--bw) solid var(--border-strong);
+      padding: 12px 18px; border-radius: var(--radius-sm);
+      font-size: 0.86rem; font-weight: 600; max-width: 380px;
+      box-shadow: var(--card-shadow); display: none; animation: rise 180ms ease-out;
+    }
+
+    /* =====================================================================
+     * THEME STUDIO (picker)
+     * ===================================================================*/
+    .theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; margin-top: 6px; }
+    .theme-card {
+      text-align: left; padding: 0; overflow: hidden; cursor: pointer;
+      border: 2px solid var(--border); border-radius: var(--radius-sm);
+      background: var(--surface-alt); color: var(--text);
+      transition: transform 140ms, border-color 140ms, box-shadow 140ms;
+    }
+    .theme-card:hover { transform: translateY(-3px); border-color: var(--accent); }
+    .theme-card.active { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .theme-preview { height: 86px; padding: 10px; position: relative; display: flex; flex-direction: column; gap: 6px; }
+    .tp-bar { height: 8px; width: 55%; border-radius: 99px; opacity: 0.9; }
+    .tp-row { display: flex; gap: 5px; align-items: flex-end; flex: 1; }
+    .tp-candle { width: 9px; border-radius: 2px; }
+    .tp-dot { position: absolute; right: 10px; top: 10px; width: 14px; height: 14px; border-radius: 50%; }
+    .theme-meta { padding: 9px 12px 11px; }
+    .theme-meta b { font-family: var(--font-display); font-size: 0.95rem; display: block; }
+    .theme-meta span { font-size: 0.74rem; color: var(--muted); }
+    .theme-tick { display: none; font-family: var(--font-mono); font-size: 0.66rem; color: var(--accent); letter-spacing: 0.1em; text-transform: uppercase; }
+    .theme-card.active .theme-tick { display: inline; }
+
+    @media (max-width: 1080px) {
+      .deck { padding: 12px 18px; }
+      .stat-chip { min-width: 0; }
+      .main { padding: 18px 18px 90px; }
+    }
+    @media (max-width: 860px) {
+      .app { grid-template-columns: 1fr; }
+      .deck-name { font-size: 1.2rem; }
+      .stat-chip.hide-sm { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- include: sidepanel.html -->
+
+    <div class="stage">
+      <div class="tape" aria-label="Educational disclaimer">
+        <div class="tape-track">
+          <span>Educational only — not financial advice</span>
+          <span>Virtual $100,000 paper trading — no real money at risk</span>
+          <span>Past patterns never guarantee future results</span>
+          <span>Always define your stop-loss before you enter</span>
+        </div>
+      </div>
+
+      <header class="deck">
+        <div class="deck-title">
+          <div class="deck-kicker" id="deck-kicker">Trading desk</div>
+          <div class="deck-name" id="deck-name">Dashboard</div>
+        </div>
+        <div class="deck-right">
+          <div class="stat-chip hide-sm"><small>Cash</small><b id="deck-cash">$100,000.00</b></div>
+          <div class="stat-chip" id="deck-equity-chip"><small>Portfolio</small><b id="deck-equity">$100,000.00</b></div>
+          <button class="btn" onclick="openThemeStudio()" title="Change the look of ClearTrade">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.5"></circle><circle cx="17.5" cy="10.5" r="1.5"></circle><circle cx="8.5" cy="7.5" r="1.5"></circle><circle cx="6.5" cy="12.5" r="1.5"></circle><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.5-.7 1.5-1.5 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.8.7-1.5 1.5-1.5H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.8-10-8.8z"></path></svg>
+            <span id="theme-label">Themes</span>
+          </button>
+          <button class="btn" onclick="openOnboarding()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+            Profile
+          </button>
+          <button class="btn" id="signout-btn" style="display:none" onclick="CT_AUTH.signOut()" title="Sign out">Sign out</button>
+        </div>
+      </header>
+
+      <main class="main">
+        <!-- include: dashboard.html -->
+        <!-- include: modules.html -->
+        <!-- include: candles.html -->
+        <!-- include: practice.html -->
+        <!-- include: tutor.html -->
+        <!-- include: flagged.html -->
+        <!-- include: commonqna.html -->
+        <!-- include: progress.html -->
+      </main>
+    </div>
+  </div>
+
+  <!-- Theme Studio -->
+  <div id="theme-modal" class="modal-backdrop" onclick="if (event.target === this) closeThemeStudio()">
+    <div class="modal wide">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Theme Studio</div>
+          <div class="muted">Pick a look. It applies instantly and is remembered on this device. Charts follow the theme too.</div>
+        </div>
+        <button class="btn btn-sm" onclick="closeThemeStudio()">Close</button>
+      </div>
+      <div class="theme-grid" id="theme-grid"></div>
+      <div style="display:flex; gap:10px; margin-top:18px; align-items:center;">
+        <button class="btn btn-sm" onclick="surpriseTheme()">🎲 Surprise me</button>
+        <span class="muted">Tip: press <b class="mono">T</b> anywhere to cycle through themes.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Onboarding / Personalization Modal -->
+  <div id="onboarding-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Personalize Your ClearTrade Path</div>
+          <div class="muted">Educational only — not financial advice. Tell us what you want to learn and any beliefs you're curious about.</div>
+        </div>
+      </div>
+      <form onsubmit="submitOnboarding(event)">
+        <div class="field">
+          <label for="ob-name">Your Name</label>
+          <input id="ob-name" placeholder="e.g., Rohan" required />
+        </div>
+        <div class="field">
+          <label for="ob-exp">Trading Experience</label>
+          <select id="ob-exp">
+            <option value="beginner">Beginner (new to trading)</option>
+            <option value="intermediate">Intermediate (know basics, building consistency)</option>
+            <option value="experienced">Experienced (refining weak spots)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Your Goals</label>
+          <label class="check-row"><input type="checkbox" class="ob-goal" value="Clear misconceptions and build strong fundamentals" checked /> Clear misconceptions and build strong fundamentals</label>
+          <label class="check-row"><input type="checkbox" class="ob-goal" value="Understand charts and where price moves" checked /> Understand charts and where price moves</label>
+          <label class="check-row"><input type="checkbox" class="ob-goal" value="Practice risk & order sizing on paper" checked /> Practice risk &amp; order sizing on paper</label>
+        </div>
+        <div class="field">
+          <label>Beliefs or Misconceptions You Want to Test</label>
+          <label class="check-row"><input type="checkbox" class="ob-belief" value="You need to be great at math to trade well" checked /> "You need to be great at math to trade well"</label>
+          <label class="check-row"><input type="checkbox" class="ob-belief" value="Short-term trading is basically gambling and luck" checked /> "Short-term trading is basically gambling and luck"</label>
+          <label class="check-row"><input type="checkbox" class="ob-belief" value="Paper trading success means live trading will be the same" /> "Paper trading success means live trading will be the same"</label>
+        </div>
+        <div class="field">
+          <label class="check-row"><input type="checkbox" id="ob-under18" onchange="toggleGuardian()" /> I am under 18 years old</label>
+          <div id="guardian-box" style="display: none; margin-left: 24px;">
+            <label class="check-row"><input type="checkbox" id="ob-consent" /> Parent or guardian consent confirmed for educational paper-trading use</label>
+          </div>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;">
+          <button type="button" class="btn" onclick="closeOnboarding()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Build My Modules</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- Login guard (Supabase). If Supabase isn't configured yet, the desk stays open. -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/auth.js"></script>
+  <script>
+    CT_AUTH.requireLogin().then((session) => {
+      if (session === null) return;                       // redirecting to /login
+      document.documentElement.classList.remove("auth-pending");
+      if (session && session.user) {
+        const btn = document.getElementById("signout-btn");
+        btn.style.display = "";
+        btn.title = "Signed in as " + session.user.email + " — session ends " + new Date(CT_AUTH.expiresAt()).toLocaleString();
+      }
+    }).catch(() => document.documentElement.classList.remove("auth-pending"));
+    // Never leave the page blank if the Supabase CDN is unreachable.
+    setTimeout(() => document.documentElement.classList.remove("auth-pending"), 6000);
+  </script>
+
+  <!-- Official TradingView Widget Library -->
+  <script type="module" src="https://widgets.tradingview-widget.com/w/en/tv-advanced-chart.js"></script>
+  <script>
+    // Shared state and helpers. Tab-specific code lives in each tab's own file.
+    let appState = null;
+
+    /* ---------------------------------------------------------------------
+     * Themes
+     * -------------------------------------------------------------------*/
+    const THEMES = [
+      { id: "midnight",  name: "Midnight Ledger", note: "Deep navy, electric teal",     dark: true },
+      { id: "glacier",   name: "Glacier",         note: "Cool light, indigo ink",       dark: false },
+      { id: "paper",     name: "Paper & Ink",     note: "Newsprint, serif, vermilion",  dark: false },
+      { id: "terminal",  name: "Amber Terminal",  note: "1980s phosphor, scanlines",    dark: true },
+      { id: "neon",      name: "Neon Tokyo",      note: "Synthwave glow & grid",        dark: true },
+      { id: "blueprint", name: "Blueprint",       note: "Engineer's drafting sheet",    dark: true },
+      { id: "pop",       name: "Pop Brutalist",   note: "Loud yellow, hard shadows",    dark: false },
+      { id: "forest",    name: "Matcha Forest",   note: "Mossy greens, lime glow",      dark: true },
+      { id: "sunset",    name: "Dusk Boulevard",  note: "Plum sky, coral light",        dark: true },
+    ];
+    let currentTheme = document.documentElement.getAttribute("data-theme") || "midnight";
+    if (!THEMES.some(t => t.id === currentTheme)) currentTheme = "midnight";
+
+    function themeInfo() { return THEMES.find(t => t.id === currentTheme) || THEMES[0]; }
+
+    // Resolve CSS variables to concrete colours (the canvas chart can't use var()).
+    function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+    function chartPalette() {
+      return {
+        bg: cssVar("--chart-bg"), grid: cssVar("--chart-grid"), text: cssVar("--chart-text"),
+        cross: cssVar("--chart-cross"), tag: cssVar("--chart-tag"),
+        up: cssVar("--up"), down: cssVar("--down"), entry: cssVar("--entry"),
+        font: cssVar("--font-mono") || "monospace", body: cssVar("--font-body") || "sans-serif",
+      };
+    }
+
+    function applyTheme(id, redraw = true) {
+      if (!THEMES.some(t => t.id === id)) id = "midnight";
+      currentTheme = id;
+      document.documentElement.setAttribute("data-theme", id);
+      localStorage.setItem("cleartrade_theme", id);
+      const label = document.getElementById("theme-label");
+      if (label) label.textContent = themeInfo().name;
+      document.querySelectorAll(".theme-card").forEach(c => c.classList.toggle("active", c.dataset.theme === id));
+      if (redraw && typeof renderTradingView === "function") renderTradingView(activeSymbol);
+      if (redraw && typeof renderCandles === "function" && appState) renderCandles();
+    }
+
+    function buildThemeGrid() {
+      const grid = document.getElementById("theme-grid");
+      grid.innerHTML = THEMES.map(t => `
+        <button type="button" class="theme-card" data-theme="${t.id}" onclick="applyTheme('${t.id}')">
+          <div class="theme-preview" data-theme="${t.id}" style="background-color: var(--bg); background-image: var(--bg-image); background-size: var(--bg-size, auto);">
+            <div class="tp-bar" style="background: var(--accent);"></div>
+            <div class="tp-bar" style="background: var(--border-strong); width: 35%;"></div>
+            <div class="tp-row">
+              <div class="tp-candle" style="height: 40%; background: var(--up);"></div>
+              <div class="tp-candle" style="height: 62%; background: var(--up);"></div>
+              <div class="tp-candle" style="height: 34%; background: var(--down);"></div>
+              <div class="tp-candle" style="height: 54%; background: var(--down);"></div>
+              <div class="tp-candle" style="height: 78%; background: var(--up);"></div>
+              <div class="tp-candle" style="height: 90%; background: var(--up);"></div>
+            </div>
+            <div class="tp-dot" style="background: var(--accent); box-shadow: var(--glow);"></div>
+          </div>
+          <div class="theme-meta"><b>${t.name}</b><span>${t.note}</span> <span class="theme-tick">● active</span></div>
+        </button>`).join("");
+      applyTheme(currentTheme, false);
+    }
+
+    function openThemeStudio() { document.getElementById("theme-modal").classList.add("open"); }
+    function closeThemeStudio() { document.getElementById("theme-modal").classList.remove("open"); }
+    function surpriseTheme() {
+      const others = THEMES.filter(t => t.id !== currentTheme);
+      const pick = others[Math.floor(Math.random() * others.length)];
+      applyTheme(pick.id);
+      showToast("Now wearing: " + pick.name);
+    }
+
+    document.addEventListener("keydown", (e) => {
+      const tag = (e.target.tagName || "").toLowerCase();
+      if (e.key === "Escape") { closeThemeStudio(); return; }
+      if (tag === "input" || tag === "textarea" || tag === "select" || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "t" || e.key === "T") {
+        const next = THEMES[(THEMES.findIndex(t => t.id === currentTheme) + 1) % THEMES.length];
+        applyTheme(next.id);
+        showToast("Theme: " + next.name);
+      }
+    });
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { el.style.display = "none"; }, 3200);
+    }
+
+    function openOnboarding() {
+      if (appState && appState.profile) {
+        document.getElementById("ob-name").value = appState.profile.name || "";
+        document.getElementById("ob-exp").value = appState.profile.experience || "beginner";
+        document.getElementById("ob-under18").checked = !!appState.profile.age_under_18;
+        document.getElementById("ob-consent").checked = !!appState.profile.guardian_consent;
+        toggleGuardian();
+      }
+      document.getElementById("onboarding-modal").classList.add("open");
+    }
+
+    function closeOnboarding() {
+      document.getElementById("onboarding-modal").classList.remove("open");
+    }
+
+    function toggleGuardian() {
+      document.getElementById("guardian-box").style.display =
+        document.getElementById("ob-under18").checked ? "block" : "none";
+    }
+
+    async function submitOnboarding(e) {
+      e.preventDefault();
+      const goals = [...document.querySelectorAll(".ob-goal:checked")].map(x => x.value);
+      const beliefs = [...document.querySelectorAll(".ob-belief:checked")].map(x => x.value);
+      const payload = {
+        name: document.getElementById("ob-name").value.trim(),
+        experience: document.getElementById("ob-exp").value,
+        goals,
+        beliefs,
+        age_under_18: document.getElementById("ob-under18").checked,
+        guardian_consent: document.getElementById("ob-consent").checked,
+      };
+      const res = await fetch("/api/onboarding", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.detail || "Could not save profile.");
+        return;
+      }
+      appState = data;
+      closeOnboarding();
+      renderAll();
+      showToast("Personalized modules updated!");
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderAll() {
+      if (!appState) return;
+      renderModules();
+      renderCandles();
+      renderTutor();
+      renderFlagged();
+      renderAccountSummary();
+      renderPractice();
+      renderProgress();
+      renderActiveLevelsBar();
+      renderFaqs();
+    }
+
+    (async function init() {
+      buildThemeGrid();
+      const res = await fetch("/api/state");
+      appState = await res.json();
+      document.getElementById("order-sl").value = (PRICES[activeSymbol] * 0.975).toFixed(2);
+      document.getElementById("order-tp").value = (PRICES[activeSymbol] * 1.05).toFixed(2);
+      updateRiskPreview();
+      renderTradingView(activeSymbol);
+      renderAll();
+      loadQuotes();
+      const wantedView = new URLSearchParams(location.search).get("view");
+      if (wantedView && document.getElementById("view-" + wantedView)) switchView(wantedView);
+      if (!appState.profile) {
+        openOnboarding();
+      }
+    })();
+  </script>
+</body>
+</html>

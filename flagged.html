@@ -1,0 +1,114 @@
+<!-- Flagged / Reported AI tutor responses tab -->
+
+<style>
+    .flag-item {
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--danger);
+      border-radius: 11px;
+      padding: 13px 15px;
+      margin-bottom: 12px;
+      background: var(--surface);
+    }
+
+    .flag-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 9px;
+    }
+
+    .flag-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 9px 0 3px;
+    }
+
+    .flag-question {
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    .flag-answer {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 12px;
+      font-size: 0.86rem;
+      color: var(--text-secondary);
+    }
+
+    .flag-reason {
+      background: var(--danger-soft);
+      border: 1px solid var(--danger-border);
+      border-radius: 9px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+    }
+</style>
+
+      <section id="view-flagged" style="display: none;">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Flagged / Reported AI Tutor Responses</div>
+              <div class="muted" id="flagged-summary">Answers you reported as wrong or misleading appear here for review.</div>
+            </div>
+            <input id="flagged-search" type="search" style="max-width: 260px;" placeholder="Search flagged responses..." oninput="renderFlagged()" />
+          </div>
+          <div id="flagged-list"></div>
+        </div>
+      </section>
+
+<script>
+    function renderFlagged() {
+      const listEl = document.getElementById("flagged-list");
+      const pill = document.getElementById("nav-flag-count");
+      const reports = appState.wrong_answer_reports || [];
+      const q = (document.getElementById("flagged-search")?.value || "").trim().toLowerCase();
+
+      pill.textContent = reports.length;
+      pill.style.display = reports.length ? "" : "none";
+
+      if (!reports.length) {
+        document.getElementById("flagged-summary").textContent =
+          "Answers you reported as wrong or misleading appear here for review.";
+        listEl.innerHTML = `
+          <div class="muted" style="padding: 18px 4px;">
+            Nothing flagged yet. If the AI tutor ever gives a wrong answer or spreads misinformation, press
+            <strong>Report wrong answer</strong> under its reply in the
+            <a href="#" onclick="switchView('tutor', document.querySelector('[data-view=tutor]')); return false;">AI tutor</a> tab.
+          </div>`;
+        return;
+      }
+
+      const filtered = q
+        ? reports.filter(r => [r.timestamp, r.question, r.answer, r.answer_excerpt, r.reason].join(" ").toLowerCase().includes(q))
+        : reports;
+      document.getElementById("flagged-summary").textContent = q
+        ? `${filtered.length} of ${reports.length} flagged response${reports.length === 1 ? "" : "s"}`
+        : `${reports.length} flagged response${reports.length === 1 ? "" : "s"}, newest first. Double-check anything here with a trusted source.`;
+
+      listEl.innerHTML = filtered.length
+        ? filtered.map(r => `
+            <div class="flag-item">
+              <div class="flag-top">
+                <span class="faq-badge" style="background:var(--danger-soft); color:var(--danger); border-color:var(--danger-border);">Reported wrong</span>
+                <span class="muted">${escapeHtml(r.timestamp)}</span>
+              </div>
+              ${r.question ? `
+                <div class="flag-label">Your question</div>
+                <div class="flag-question">${escapeHtml(r.question)}</div>
+              ` : ""}
+              <div class="flag-label">AI tutor's answer${r.confidence ? ` (confidence: ${escapeHtml(r.confidence)})` : ""}</div>
+              <div class="flag-answer">${escapeHtml(r.answer || r.answer_excerpt)}</div>
+              <div class="flag-label">Why you flagged it</div>
+              <div class="flag-reason">${escapeHtml(r.reason)}</div>
+            </div>
+          `).join("")
+        : `<div class="muted">No flagged responses match "${escapeHtml(q)}".</div>`;
+    }
+</script>

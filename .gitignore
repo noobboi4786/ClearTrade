@@ -1,0 +1,14 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Local data (names and tutor chats)
+cleartrade_state.json
+
+# Local tooling and backups
+.venv/
+__pycache__/
+*.pyc
+.vscode/
+index.backup.html

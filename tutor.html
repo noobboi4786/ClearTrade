@@ -1,0 +1,242 @@
+<!-- AI tutor tab: chat with the tutor -->
+
+<style>
+    /* Tutor Chat */
+    .chat-log {
+      height: clamp(280px, calc(100vh - 340px), 640px);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding-right: 4px;
+    }
+
+    .msg {
+      padding: 11px 13px;
+      border-radius: var(--radius-sm);
+      font-size: 0.87rem;
+      line-height: 1.5;
+    }
+
+    .msg-user {
+      background: var(--accent);
+      color: var(--on-accent);
+      align-self: flex-end;
+      max-width: 82%;
+      border-bottom-right-radius: 3px;
+      box-shadow: var(--btn-shadow), var(--glow);
+    }
+
+    .msg-ai {
+      background: var(--surface-alt);
+      border: var(--bw) solid var(--border);
+      align-self: stretch;
+      border-bottom-left-radius: 3px;
+    }
+
+    .reasoning-list {
+      margin: 8px 0 6px 18px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .msg-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 9px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      font-size: 0.77rem;
+      color: var(--muted);
+    }
+
+    .conf-pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-weight: 700;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .chat-form { display: flex; gap: 8px; }
+
+    .btn:disabled { opacity: 0.6; cursor: default; transform: none; }
+</style>
+
+      <section id="view-tutor" style="display: none;">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">AI Tutor Chat</div>
+              <div class="muted">Explains reasoning step-by-step • Admits uncertainty • No trade signals</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span class="muted" id="tutor-search-count"></span>
+              <input id="tutor-search" type="search" style="max-width: 230px;" placeholder="Search this chat..." oninput="renderTutor()" />
+            </div>
+          </div>
+
+          <div id="chat-log" class="chat-log"></div>
+
+          <form class="chat-form" onsubmit="sendTutorQuestion(event)">
+            <input id="tutor-input" placeholder="Ask any trading question (e.g., where does the money come from, SL/TP, charts)..." autocomplete="off" required />
+            <button id="tutor-send" class="btn btn-primary" type="submit">Ask</button>
+          </form>
+          <p class="muted" style="margin-top: 10px;">
+            Got a wrong or misleading answer? Press <strong>Report wrong answer</strong> under it. It will be listed in
+            <a href="#" onclick="switchView('flagged', document.querySelector('[data-view=flagged]')); return false;">Flagged AI responses</a>.
+            For ready-made answers, browse
+            <a href="#" onclick="switchView('faq', document.querySelector('[data-view=faq]')); return false;">Common Q&amp;A</a>.
+          </p>
+        </div>
+      </section>
+
+<script>
+    let tutorBusy = false;
+
+    async function sendTutorQuestion(e) {
+      e.preventDefault();
+      if (tutorBusy) return;
+      const input = document.getElementById("tutor-input");
+      const q = input.value.trim();
+      if (!q) return;
+      input.value = "";
+      document.getElementById("tutor-search").value = "";
+      renderTutor();
+
+      tutorBusy = true;
+      document.getElementById("tutor-send").disabled = true;
+      const log = document.getElementById("chat-log");
+      log.insertAdjacentHTML(
+        "beforeend",
+        `<div class="msg msg-user">${escapeHtml(q)}</div><div class="msg msg-ai muted">Thinking…</div>`
+      );
+      log.scrollTop = log.scrollHeight;
+
+      try {
+        const res = await fetch("/api/tutor/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: q }),
+        });
+        if (!res.ok) throw new Error("Request failed");
+        appState = (await res.json()).state;
+      } catch (err) {
+        input.value = q;
+        showToast("The tutor could not answer. Please try again.");
+      } finally {
+        tutorBusy = false;
+        document.getElementById("tutor-send").disabled = false;
+        renderAll();
+        log.scrollTop = log.scrollHeight;
+      }
+    }
+
+    async function rateMessage(messageId, rating) {
+      const res = await fetch("/api/tutor/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message_id: messageId, rating }),
+      });
+      if (res.ok) {
+        appState = await res.json();
+        renderAll();
+        showToast("Feedback saved.");
+      }
+    }
+
+    async function reportWrongAnswer(messageId) {
+      const reason = prompt("Optional: what looked wrong or unclear in this answer?");
+      if (reason === null) return; // cancelled
+      const res = await fetch("/api/tutor/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message_id: messageId,
+          reported_wrong: true,
+          reason: reason || "",
+        }),
+      });
+      if (res.ok) {
+        appState = await res.json();
+        renderAll();
+        showToast("Reported. You can review it under Flagged AI responses.");
+      }
+    }
+
+    function renderTutorHtml(history) {
+      return (history || []).map(msg => {
+        if (msg.sender === "user") {
+          return `<div class="msg msg-user">${escapeHtml(msg.text)}</div>`;
+        }
+        const reasoningItems = (msg.reasoning || []).map(r => `<li>${escapeHtml(r)}</li>`).join("");
+        return `
+          <div class="msg msg-ai">
+            <div>${escapeHtml(msg.text)}</div>
+            ${reasoningItems ? `<ul class="reasoning-list">${reasoningItems}</ul>` : ""}
+            <div class="msg-meta">
+              <span>Confidence: <span class="conf-pill">${escapeHtml(msg.confidence || "Medium")}</span></span>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <button class="btn btn-sm" onclick="rateMessage('${msg.id}', 'helpful')">Helpful ${msg.rating === "helpful" ? "✓" : ""}</button>
+                <button class="btn btn-sm" onclick="rateMessage('${msg.id}', 'not_helpful')">Not helpful ${msg.rating === "not_helpful" ? "✓" : ""}</button>
+                <button class="btn btn-sm" style="color:var(--danger);" ${msg.reported_wrong ? "disabled" : ""} onclick="reportWrongAnswer('${msg.id}')">
+                  ${msg.reported_wrong ? "Reported ✓" : "Report wrong answer"}
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // Group history into exchanges: a user question plus the AI reply(ies) that follow it.
+    function groupTutorExchanges(history) {
+      const groups = [];
+      let current = null;
+      for (const msg of history || []) {
+        if (msg.sender === "user" || !current) {
+          current = [];
+          groups.push(current);
+        }
+        current.push(msg);
+      }
+      return groups;
+    }
+
+    function renderTutor() {
+      const log = document.getElementById("chat-log");
+      if (!log) return;
+      const countEl = document.getElementById("tutor-search-count");
+      const q = (document.getElementById("tutor-search")?.value || "").trim().toLowerCase();
+
+      // Stay pinned to the newest message, and always start at the bottom when the tab is first shown.
+      const hidden = log.clientHeight === 0;
+      const stick = log.dataset.stick === "1" || log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+
+      if (!q) {
+        log.innerHTML = renderTutorHtml(appState.tutor_history);
+        countEl.textContent = "";
+      } else {
+        const matches = groupTutorExchanges(appState.tutor_history).filter(group => group.some(msg =>
+          [msg.text, ...(msg.reasoning || [])].join(" ").toLowerCase().includes(q)
+        ));
+        countEl.textContent = `${matches.length} matching exchange${matches.length === 1 ? "" : "s"}`;
+        log.innerHTML = matches.length
+          ? matches.map(group => renderTutorHtml(group)).join("")
+          : `<p class="muted">No questions or answers match "${escapeHtml(q)}".</p>`;
+      }
+
+      if (hidden) {
+        log.dataset.stick = "1";
+      } else if (stick && !q) {
+        log.scrollTop = log.scrollHeight;
+        log.dataset.stick = "0";
+      }
+    }
+</script>

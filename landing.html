@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="midnight">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClearTrade — Learn to read the market. Practice with paper money.</title>
+  <meta name="description" content="ClearTrade is an educational trading prototype: personalized modules, candle analysis, an AI tutor and a $100,000 paper-trading desk." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,800&family=IBM+Plex+Mono:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&family=Space+Mono:wght@400;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <script>
+    // Same saved theme as the trading desk, applied before first paint.
+    (function () {
+      var t = localStorage.getItem("cleartrade_theme");
+      if (t === "dark") t = "midnight";
+      if (t === "light") t = "glacier";
+      document.documentElement.setAttribute("data-theme", t || "midnight");
+    })();
+  </script>
+  <style>
+    /*__THEMES__*/
+
+    /* =====================================================================
+     * LANDING PAGE
+     * ===================================================================*/
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { color-scheme: var(--scheme); scroll-behavior: smooth; scroll-padding-top: 84px; }
+    body {
+      font-family: var(--font-body);
+      background-color: var(--bg); background-image: var(--bg-image); background-size: var(--bg-size, auto); background-attachment: fixed;
+      color: var(--text); line-height: 1.6; -webkit-font-smoothing: antialiased;
+    }
+    body::after { content: ""; position: fixed; inset: 0; background: var(--overlay); pointer-events: none; z-index: 90; }
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; cursor: pointer; }
+    ::selection { background: var(--accent); color: var(--on-accent); }
+    .wrap { width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 28px; }
+    .mono { font-family: var(--font-mono); }
+
+    /* Header */
+    .tape { overflow: hidden; white-space: nowrap; border-bottom: var(--bw) solid var(--border); background: var(--warn-soft); color: var(--warn); font-family: var(--font-mono); font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; padding: 6px 0; }
+    .tape-track { display: inline-block; padding-left: 100%; animation: tape 48s linear infinite; }
+    .tape-track span { margin-right: 56px; }
+    .tape-track span::before { content: "◆"; margin-right: 12px; opacity: 0.7; }
+    @keyframes tape { to { transform: translateX(-100%); } }
+
+    .site-header { position: sticky; top: 0; z-index: 40; background: var(--deck-bg); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: var(--bw) solid var(--border); }
+    .site-header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 18px; height: 68px; }
+    .brand { display: flex; align-items: center; gap: 11px; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); text-transform: var(--display-case); font-size: 1.25rem; }
+    .brand-mark { width: 40px; height: 40px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); border-radius: var(--radius-sm); border: var(--bw) solid var(--accent); box-shadow: var(--btn-shadow), var(--glow); font-weight: 800; font-size: 1.05rem; letter-spacing: -0.04em; }
+    .nav { display: flex; gap: 6px; }
+    .nav a { padding: 8px 14px; border-radius: var(--radius-sm); font-size: 0.86rem; font-weight: 600; color: var(--text-secondary); font-family: var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; transition: background 140ms, color 140ms; }
+    .nav a:hover { background: var(--surface-hover); color: var(--accent); }
+    .header-right { display: flex; align-items: center; gap: 10px; }
+
+    .btn { border: var(--bw) solid var(--border-strong); background: var(--surface-alt); color: var(--text); padding: 9px 16px; border-radius: var(--radius-sm); font-size: 0.86rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform 120ms, background 160ms, border-color 160ms; box-shadow: var(--btn-shadow); text-transform: var(--display-case); }
+    .btn:hover { background: var(--surface-hover); border-color: var(--accent); transform: translate(-1px, -1px); }
+    .btn:active { transform: translate(1px, 1px); box-shadow: none; }
+    .btn:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: var(--btn-shadow), var(--glow); }
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn-lg { padding: 15px 26px; font-size: 1rem; }
+    select.theme-select { background: var(--surface-alt); color: var(--text); border: var(--bw) solid var(--border-strong); border-radius: var(--radius-sm); padding: 9px 10px; font-family: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; max-width: 160px; }
+    select.theme-select option { background: var(--surface); color: var(--text); }
+
+    /* Hero */
+    .hero { padding: 76px 0 54px; }
+    .hero .wrap { display: grid; grid-template-columns: 1.05fr 1fr; gap: 54px; align-items: center; }
+    .kicker { font-family: var(--font-mono); font-size: 0.74rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); font-weight: 600; display: inline-flex; align-items: center; gap: 10px; }
+    .kicker::before { content: ""; width: 28px; height: 2px; background: var(--accent); box-shadow: var(--glow); }
+    h1 { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); text-transform: var(--display-case); font-size: clamp(2.5rem, 5.6vw, 4.5rem); line-height: 1.04; margin: 18px 0 20px; }
+    h1 em { font-style: normal; color: var(--accent); text-shadow: var(--glow); }
+    .lede { font-size: 1.12rem; color: var(--text-secondary); max-width: 540px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 14px; margin: 30px 0 22px; }
+    .hero-note { font-size: 0.8rem; color: var(--muted); font-family: var(--font-mono); }
+
+    .mock { background: var(--surface); border: var(--bw) solid var(--border); border-radius: var(--radius); box-shadow: var(--card-shadow); overflow: hidden; transform: rotate(1.2deg); transition: transform 300ms; }
+    .mock:hover { transform: rotate(0deg) translateY(-4px); }
+    .mock-bar { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: var(--surface-alt); border-bottom: var(--bw) solid var(--border); font-family: var(--font-mono); font-size: 0.78rem; }
+    .mock-bar b { color: var(--text); }
+    .mock-bar .px { color: var(--success); font-weight: 700; }
+    .mock svg { display: block; width: 100%; height: auto; background: var(--chart-bg); }
+    .mock-foot { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 16px; border-top: var(--bw) solid var(--border); background: var(--surface-alt); }
+    .pill { padding: 4px 10px; border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; border: var(--bw) solid; }
+    .pill.entry { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-border); }
+    .pill.tp { background: var(--success-soft); color: var(--success); border-color: var(--success-border); }
+    .pill.sl { background: var(--danger-soft); color: var(--danger); border-color: var(--danger-border); }
+
+    /* Stats */
+    .stats { border-block: var(--bw) solid var(--border); background: var(--surface); }
+    .stats .wrap { display: grid; grid-template-columns: repeat(4, 1fr); }
+    .stat { padding: 26px 20px; border-right: var(--bw) solid var(--border); }
+    .stat:last-child { border-right: none; }
+    .stat b { display: block; font-family: var(--font-display); font-weight: var(--display-weight); font-size: 2rem; line-height: 1.1; color: var(--accent); text-shadow: var(--glow); }
+    .stat span { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+
+    /* Sections */
+    section.block { padding: 84px 0 10px; }
+    .sec-head { max-width: 640px; margin-bottom: 38px; }
+    h2 { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); text-transform: var(--display-case); font-size: clamp(1.8rem, 3.6vw, 2.7rem); line-height: 1.1; margin: 12px 0 12px; }
+    .sec-head p { color: var(--text-secondary); font-size: 1.02rem; }
+
+    .features { display: grid; grid-template-columns: repeat(auto-fill, minmax(262px, 1fr)); gap: 20px; }
+    .card { background: var(--surface); border: var(--bw) solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: var(--card-shadow); transition: transform 160ms, border-color 160ms; }
+    .card:hover { border-color: var(--accent); transform: translateY(-4px); }
+    .ico { width: 46px; height: 46px; border-radius: var(--radius-sm); display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); border: var(--bw) solid var(--accent-border); margin-bottom: 16px; }
+    .ico svg { width: 23px; height: 23px; }
+    .card h3 { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); text-transform: var(--display-case); font-size: 1.15rem; margin-bottom: 8px; }
+    .card p { color: var(--text-secondary); font-size: 0.92rem; }
+
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; counter-reset: s; }
+    .step { position: relative; padding: 26px 24px 24px; }
+    .step::before { counter-increment: s; content: "0" counter(s); font-family: var(--font-mono); font-weight: 700; font-size: 2.6rem; color: var(--accent); opacity: 0.35; position: absolute; right: 20px; top: 12px; }
+
+    /* Roadmap */
+    .roadmap { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 20px; }
+    .road { display: flex; gap: 16px; }
+    .tag { align-self: flex-start; flex-shrink: 0; font-family: var(--font-mono); font-size: 0.64rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; padding: 4px 9px; border-radius: 99px; border: var(--bw) solid var(--warn-border); background: var(--warn-soft); color: var(--warn); }
+    .tag.next { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-border); }
+    .road h3 { margin-bottom: 6px; }
+
+    /* CTA band */
+    .band { margin: 84px 0 0; }
+    .band .box { text-align: center; padding: 56px 28px; background: var(--surface); border: var(--bw) solid var(--accent-border); border-radius: var(--radius); box-shadow: var(--card-shadow), 0 0 0 4px var(--accent-soft); }
+    .band p { color: var(--text-secondary); max-width: 520px; margin: 0 auto 26px; }
+
+    /* Footer */
+    footer { margin-top: 90px; border-top: var(--bw) solid var(--border); background: var(--dock-bg); }
+    .foot-grid { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1.4fr; gap: 36px; padding: 56px 0 40px; }
+    footer h4 { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); margin-bottom: 14px; }
+    footer li { list-style: none; margin-bottom: 9px; font-size: 0.9rem; color: var(--text-secondary); }
+    footer li a:hover { color: var(--accent); }
+    footer p { font-size: 0.88rem; color: var(--muted); margin-top: 12px; max-width: 320px; }
+    .contact li { display: flex; gap: 10px; align-items: flex-start; }
+    .contact svg { width: 17px; height: 17px; margin-top: 3px; flex-shrink: 0; color: var(--accent); }
+    .foot-base { border-top: var(--bw) solid var(--border); padding: 20px 0 26px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 0.78rem; color: var(--muted); font-family: var(--font-mono); }
+
+    .reveal { opacity: 0; transform: translateY(18px); transition: opacity 600ms, transform 600ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .reveal.in { opacity: 1; transform: none; }
+    @media (prefers-reduced-motion: reduce) { .tape-track { animation: none; padding-left: 12px; } .reveal { opacity: 1; transform: none; transition: none; } }
+
+    @media (max-width: 960px) {
+      .hero .wrap { grid-template-columns: 1fr; }
+      .mock { transform: none; }
+      .steps { grid-template-columns: 1fr; }
+      .stats .wrap { grid-template-columns: repeat(2, 1fr); }
+      .stat:nth-child(2) { border-right: none; }
+      .stat:nth-child(-n+2) { border-bottom: var(--bw) solid var(--border); }
+      .foot-grid { grid-template-columns: 1fr 1fr; }
+      .nav { display: none; }
+    }
+    @media (max-width: 560px) {
+      .wrap { padding: 0 18px; }
+      .foot-grid { grid-template-columns: 1fr; }
+      .header-right .btn-primary span.long { display: none; }
+      select.theme-select { max-width: 110px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="tape" aria-label="Educational disclaimer">
+    <div class="tape-track">
+      <span>Educational only — not financial advice</span>
+      <span>Virtual $100,000 paper trading — no real money at risk</span>
+      <span>Past patterns never guarantee future results</span>
+      <span>Always define your stop-loss before you enter</span>
+    </div>
+  </div>
+
+  <!-- ============================ HEADER ============================ -->
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="#top" aria-label="ClearTrade home"><span class="brand-mark">CT</span> ClearTrade</a>
+      <nav class="nav" aria-label="Main">
+        <a href="#features">Features</a>
+        <a href="#how">How it works</a>
+        <a href="#roadmap">Coming soon</a>
+        <a href="#contact">Contact</a>
+      </nav>
+      <div class="header-right">
+        <select id="theme-select" class="theme-select" aria-label="Choose a theme" title="Theme"></select>
+        <a class="btn" id="login-link" href="/login">Log in</a>
+        <a class="btn btn-primary" href="/app">Trading desk <span class="long">→</span></a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- ============================ HERO ============================ -->
+    <section class="hero">
+      <div class="wrap">
+        <div>
+          <span class="kicker">Educational trading prototype</span>
+          <h1>Learn to read the market. <em>Risk nothing</em> while you do.</h1>
+          <p class="lede">ClearTrade turns confusing charts into a guided course. Study personalized modules, decode candlestick patterns, ask an AI tutor that shows its reasoning, then practice on a $100,000 paper-trading desk.</p>
+          <div class="cta-row">
+            <a class="btn btn-primary btn-lg" href="/app">Open the trading desk →</a>
+            <a class="btn btn-lg" href="#features">See what's inside</a>
+          </div>
+          <div class="hero-note">// virtual money · live prices · no sign-up needed</div>
+        </div>
+
+        <div class="mock reveal" aria-hidden="true">
+          <div class="mock-bar"><span><b>NASDAQ:AAPL</b> · 1h</span><span class="px" id="mock-px">$0.00</span></div>
+          <svg id="mock-chart" viewBox="0 0 560 330" preserveAspectRatio="xMidYMid meet"></svg>
+          <div class="mock-foot">
+            <span class="pill entry">Entry</span><span class="pill tp">Take-profit</span><span class="pill sl">Stop-loss</span>
+            <span class="mono" style="margin-left:auto; font-size:.74rem; color:var(--muted);">click the chart to place lines</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="stats">
+      <div class="wrap">
+        <div class="stat"><b>$100k</b><span>Virtual starting cash</span></div>
+        <div class="stat"><b>19</b><span>Candle patterns taught</span></div>
+        <div class="stat"><b>22</b><span>Tradable symbols</span></div>
+        <div class="stat"><b>9</b><span>Visual themes</span></div>
+      </div>
+    </div>
+
+    <!-- ============================ FEATURES ============================ -->
+    <section class="block" id="features">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <span class="kicker">Features</span>
+          <h2>Everything you need to go from curious to confident</h2>
+          <p>Each part of ClearTrade is built to teach, not to hype. Here's what you can use today.</p>
+        </div>
+        <div class="features">
+          <article class="card reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></div>
+            <h3>Personalized modules</h3><p>Tell us your experience, goals and the beliefs you want to test. ClearTrade builds a short curriculum with quizzes that bust common trading myths.</p></article>
+          <article class="card reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="3" x2="7" y2="21"/><rect x="4.5" y="8" width="5" height="8" rx="1"/><line x1="17" y1="5" x2="17" y2="19"/><rect x="14.5" y="9" width="5" height="6" rx="1"/></svg></div>
+            <h3>Candle analysis</h3><p>Learn hammers, long-wick candles, engulfing patterns, stars and more, with drawings, confirmation rules, and a "name that pattern" quiz.</p></article>
+          <article class="card reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/></svg></div>
+            <h3>Click-to-set SL / TP</h3><p>Place your stop-loss and take-profit by clicking the chart, then drag to fine-tune. Risk, reward and R:R update live in the order ticket.</p></article>
+          <article class="card reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+            <h3>AI tutor with receipts</h3><p>A dedicated chat that explains its reasoning step by step, admits uncertainty, shows a confidence level, and never gives trade signals.</p></article>
+          <article class="card reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4"/><path d="M4 4h13l-2 4 2 4H4"/></svg></div>
+            <h3>Flag wrong answers</h3><p>Spot a mistake or misinformation? Report it in one click. Every flagged answer lands in its own review section with your question and the full reply.</p></article>
+          <article class="card reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-6 4 3 5-7 4 4"/><path d="M3 21h18"/></svg></div>
+            <h3>Paper trading desk</h3><p>Trade 22 stocks, ETFs, crypto and commodities with live prices and $100,000 of pretend cash. Full order history and open positions included.</p></article>
+          <article class="card reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
+            <h3>Common Q&amp;A</h3><p>Searchable, plain-language answers to the questions every beginner asks, from "is this gambling?" to "where does the money come from?"</p></article>
+          <article class="card reveal"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.5-.7 1.5-1.5 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.8.7-1.5 1.5-1.5H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.8-10-8.8z"/></svg></div>
+            <h3>Your look, your rules</h3><p>Nine themes from Amber Terminal to Neon Tokyo, and the charts match. Try the switcher in this page's header.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================ HOW IT WORKS ============================ -->
+    <section class="block" id="how">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <span class="kicker">How it works</span>
+          <h2>Three steps, zero risk</h2>
+        </div>
+        <div class="steps">
+          <div class="card step reveal"><h3>Tell us about you</h3><p>A two-minute profile shapes your modules around what you actually want to learn.</p></div>
+          <div class="card step reveal"><h3>Study and ask</h3><p>Work through modules and candle patterns. Stuck? The AI tutor explains, and you can flag anything that looks wrong.</p></div>
+          <div class="card step reveal"><h3>Practice on paper</h3><p>Place orders with stop-loss and take-profit lines, watch the result, and build habits before real money is ever involved.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================ ROADMAP ============================ -->
+    <section class="block" id="roadmap">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <span class="kicker">Coming soon</span>
+          <h2>What we're building next</h2>
+          <p>These features are planned and not available yet. Timing may change.</p>
+        </div>
+        <div class="roadmap">
+          <article class="card road reveal"><span class="tag next">Up next</span><div><h3>Trade journal</h3><p>Log why you entered, how you felt, and what happened. Spot your own patterns over time.</p></div></article>
+          <article class="card road reveal"><span class="tag next">Up next</span><div><h3>Strategy backtesting</h3><p>Replay history and test a simple rule, like "buy after a hammer", against past candles.</p></div></article>
+          <article class="card road reveal"><span class="tag">Planned</span><div><h3>Learning streaks &amp; badges</h3><p>Daily practice goals, achievements for finished modules and disciplined risk management.</p></div></article>
+          <article class="card road reveal"><span class="tag">Planned</span><div><h3>Classroom mode</h3><p>Teachers create groups, assign modules and review class progress with anonymous leaderboards.</p></div></article>
+          <article class="card road reveal"><span class="tag">Planned</span><div><h3>Options &amp; futures basics</h3><p>Beginner-friendly modules and simulators for derivatives, with the risks front and center.</p></div></article>
+          <article class="card road reveal"><span class="tag">Exploring</span><div><h3>Mobile app</h3><p>Take modules and the candle quiz anywhere, with push reminders for your practice goals.</p></div></article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================ CTA BAND ============================ -->
+    <div class="band">
+      <div class="wrap">
+        <div class="box reveal">
+          <span class="kicker">Ready when you are</span>
+          <h2>Step up to the trading desk</h2>
+          <p>Your $100,000 of virtual cash is waiting. Take your first paper trade in under a minute.</p>
+          <a class="btn btn-primary btn-lg" href="/app">Open the trading desk →</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ============================ FOOTER ============================ -->
+  <footer id="contact">
+    <div class="wrap">
+      <div class="foot-grid">
+        <div>
+          <a class="brand" href="#top"><span class="brand-mark">CT</span> ClearTrade</a>
+          <p>An educational prototype that helps people understand markets before they risk a cent. Not financial advice.</p>
+        </div>
+        <div>
+          <h4>Explore</h4>
+          <ul>
+            <li><a href="#features">Features</a></li>
+            <li><a href="#how">How it works</a></li>
+            <li><a href="#roadmap">Coming soon</a></li>
+            <li><a href="/app">Trading desk</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Learn</h4>
+          <ul>
+            <li><a href="/app?view=modules">My modules</a></li>
+            <li><a href="/app?view=candles">Candle analysis</a></li>
+            <li><a href="/app?view=tutor">AI tutor</a></li>
+            <li><a href="/app?view=faq">Common Q&amp;A</a></li>
+          </ul>
+        </div>
+        <div class="contact">
+          <h4>Contact (demo details)</h4>
+          <ul>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><polyline points="22,6 12,13 2,6"/></svg><span>hello@cleartrade.example</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>+1 (555) 010-0199</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span>123 Market Street, Suite 400<br />Springfield, ST 00000</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span>Mon–Fri, 9:00–17:00</span></li>
+          </ul>
+        </div>
+      </div>
+      <div class="foot-base">
+        <span>© 2026 ClearTrade. Educational prototype — all contact details are placeholders.</span>
+        <span>Not financial advice · Virtual money only</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    /* Theme switcher (same ids and storage key as the trading desk) */
+    const THEMES = [
+      ["midnight", "Midnight Ledger"], ["glacier", "Glacier"], ["paper", "Paper & Ink"], ["terminal", "Amber Terminal"],
+      ["neon", "Neon Tokyo"], ["blueprint", "Blueprint"], ["pop", "Pop Brutalist"], ["forest", "Matcha Forest"], ["sunset", "Dusk Boulevard"],
+    ];
+    const sel = document.getElementById("theme-select");
+    sel.innerHTML = THEMES.map(([id, name]) => `<option value="${id}">${name}</option>`).join("");
+    sel.value = document.documentElement.getAttribute("data-theme");
+    if (sel.value !== document.documentElement.getAttribute("data-theme")) sel.value = "midnight";
+    sel.addEventListener("change", () => {
+      document.documentElement.setAttribute("data-theme", sel.value);
+      localStorage.setItem("cleartrade_theme", sel.value);
+    });
+
+    /* Decorative hero chart: deterministic candles, colours come from the theme via CSS variables. */
+    (function drawMock() {
+      const svg = document.getElementById("mock-chart");
+      let seed = 7;
+      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const W = 560, H = 330, n = 30, step = (W - 90) / n;
+      const candles = []; let p = 100;
+      for (let i = 0; i < n; i++) {
+        const o = p, c = o + (rnd() - 0.42) * 6;
+        candles.push([o, Math.max(o, c) + rnd() * 3, Math.min(o, c) - rnd() * 3, c]); p = c;
+      }
+      const lo = Math.min(...candles.map(c => c[2])) - 4, hi = Math.max(...candles.map(c => c[1])) + 14;
+      const y = v => 14 + (hi - v) / (hi - lo) * (H - 28);
+      const last = candles[n - 1][3];
+      const lines = [[last + 9, "var(--up)", "TAKE-PROFIT"], [last, "var(--entry)", "ENTRY"], [last - 6, "var(--down)", "STOP-LOSS"]];
+      let out = "";
+      for (let g = 1; g < 5; g++) out += `<line x1="0" x2="${W}" y1="${g * H / 5}" y2="${g * H / 5}" style="stroke:var(--chart-grid)"/>`;
+      candles.forEach((c, i) => {
+        const x = 12 + i * step + step / 2, up = c[3] >= c[0], col = up ? "var(--up)" : "var(--down)";
+        out += `<line x1="${x}" x2="${x}" y1="${y(c[1])}" y2="${y(c[2])}" style="stroke:${col}" stroke-width="1.6"/>`;
+        out += `<rect x="${x - step * 0.3}" y="${y(Math.max(c[0], c[3]))}" width="${step * 0.6}" height="${Math.max(2, Math.abs(y(c[0]) - y(c[3])))}" style="fill:${col}"/>`;
+      });
+      lines.forEach(([v, col, label], i) => {
+        const yy = y(v);
+        out += `<line x1="0" x2="${W - 76}" y1="${yy}" y2="${yy}" style="stroke:${col}" stroke-width="1.8" ${i === 1 ? 'stroke-dasharray="6 4"' : ""}/>`;
+        out += `<rect x="${W - 82}" y="${yy - 10}" width="80" height="20" rx="2" style="fill:${col}"/>`;
+        out += `<text x="${W - 42}" y="${yy + 4}" text-anchor="middle" font-size="10" font-weight="700" font-family="monospace" style="fill:var(--chart-bg)">${label}</text>`;
+      });
+      svg.innerHTML = out;
+      document.getElementById("mock-px").textContent = "$" + (last * 2.4).toFixed(2);
+    })();
+
+    /* Scroll reveal */
+    const io = new IntersectionObserver((entries) => entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.12 });
+    document.querySelectorAll(".reveal").forEach(el => io.observe(el));
+  </script>
+</body>
+</html>

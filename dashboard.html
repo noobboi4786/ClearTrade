@@ -1,0 +1,917 @@
+<!-- Dashboard tab: chart with click-to-set SL/TP, paper order ticket, modules card -->
+
+<style>
+    /* The desk: a big chart stage with the order slip docked beside it. */
+    .desk {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 348px;
+      gap: 22px;
+      align-items: start;
+      margin-bottom: 22px;
+    }
+    .desk-side { position: sticky; top: 104px; }
+
+    .chart-card { padding: 0; overflow: hidden; }
+    .chart-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+      padding: 16px 20px;
+      border-bottom: var(--bw) solid var(--border);
+      background: var(--surface-alt);
+    }
+    .chart-head .card-title { font-size: 1.25rem; }
+    .chart-controls-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .symbol-select-wrap { width: 270px; }
+
+    .tv-box {
+      height: clamp(440px, 64vh, 660px);
+      background: var(--chart-bg);
+      position: relative;
+    }
+
+    /* SL/TP strip under the chart */
+    .levels-bar {
+      padding: 12px 20px;
+      border-top: var(--bw) solid var(--border);
+      background: var(--surface-alt);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      font-size: 0.8rem;
+    }
+    .level-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .lvl-pill {
+      padding: 4px 10px; border-radius: var(--radius-sm);
+      font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700;
+    }
+    .lvl-entry { background: var(--accent-soft); color: var(--accent); border: var(--bw) solid var(--accent-border); }
+    .lvl-tp { background: var(--success-soft); color: var(--success); border: var(--bw) solid var(--success-border); }
+    .lvl-sl { background: var(--danger-soft); color: var(--danger); border: var(--bw) solid var(--danger-border); }
+
+    .sim-tool.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-border); }
+    .sim-controls { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+
+    /* The order slip: a paper ticket with a perforated edge */
+    .slip { position: relative; padding-top: 26px; }
+    .slip::before {
+      content: ""; position: absolute; left: 14px; right: 14px; top: 11px;
+      border-top: 2px dashed var(--border-strong); opacity: 0.8;
+    }
+    .slip-no {
+      position: absolute; top: -1px; right: 18px; transform: translateY(-50%);
+      background: var(--accent); color: var(--on-accent);
+      font-family: var(--font-mono); font-size: 0.62rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+      padding: 3px 10px; border-radius: 99px;
+    }
+
+    .balance-banner {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+      margin-bottom: 14px;
+    }
+    .balance-banner > div {
+      padding: 10px 12px; border-radius: var(--radius-sm);
+      background: var(--surface-alt); border: var(--bw) solid var(--border);
+    }
+    .balance-banner .muted { font-family: var(--font-mono); font-size: 0.6rem; letter-spacing: 0.12em; text-transform: uppercase; }
+    .balance-banner strong { display: block; margin-top: 2px; font-family: var(--font-mono); font-size: 0.9rem; font-weight: 700; color: var(--text); }
+
+    .rr-preview {
+      margin-bottom: 12px; padding: 9px 11px; border-radius: var(--radius-sm);
+      background: var(--surface-alt); border: var(--bw) dashed var(--border-strong);
+      font-size: 0.77rem; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .order-actions { display: flex; gap: 10px; margin-top: 4px; }
+    .paper-note {
+      margin-top: 12px; padding: 9px 11px; border-radius: var(--radius-sm);
+      background: var(--accent-soft); border: var(--bw) solid var(--accent-border);
+      font-size: 0.76rem; color: var(--text-secondary);
+    }
+
+    @media (max-width: 1180px) {
+      .desk { grid-template-columns: 1fr; }
+      .desk-side { position: static; }
+    }
+    @media (max-width: 640px) {
+      .symbol-select-wrap { width: 100%; }
+    }
+</style>
+
+      <!-- Primary Unified Workspace View -->
+      <section id="view-dashboard">
+        <div class="desk">
+          <div class="card chart-card" id="chart-card">
+            <div class="chart-head">
+              <div>
+                <div class="card-title">Chart &amp; SL/TP lines</div>
+                <div class="muted">Live TradingView chart, or click-to-set SL/TP on the practice chart</div>
+              </div>
+              <div class="chart-controls-right">
+                <button type="button" id="chart-mode-btn" class="btn btn-sm" onclick="toggleChartMode()">
+                  Click-to-set SL/TP
+                </button>
+                <div class="symbol-select-wrap">
+                  <select id="chart-symbol-select" aria-label="Select Practice Instrument" onchange="changeSymbol(this.value)">
+                    <optgroup label="Mega-Cap Tech">
+                      <option value="NASDAQ:AAPL">NASDAQ:AAPL — Apple ($238.50)</option>
+                      <option value="NASDAQ:MSFT">NASDAQ:MSFT — Microsoft ($442.20)</option>
+                      <option value="NASDAQ:GOOGL">NASDAQ:GOOGL — Alphabet ($186.40)</option>
+                      <option value="NASDAQ:AMZN">NASDAQ:AMZN — Amazon ($212.75)</option>
+                      <option value="NASDAQ:META">NASDAQ:META — Meta ($592.10)</option>
+                      <option value="NASDAQ:TSLA">NASDAQ:TSLA — Tesla ($348.90)</option>
+                    </optgroup>
+                    <optgroup label="Index ETFs">
+                      <option value="NYSE:SPY">NYSE:SPY — S&amp;P 500 ETF ($596.40)</option>
+                      <option value="NASDAQ:QQQ">NASDAQ:QQQ — Nasdaq-100 ETF ($512.80)</option>
+                      <option value="NYSE:DIA">NYSE:DIA — Dow Jones ETF ($442.60)</option>
+                      <option value="NYSE:IWM">NYSE:IWM — Russell 2000 ETF ($234.15)</option>
+                    </optgroup>
+                    <optgroup label="Semiconductors &amp; Cloud">
+                      <option value="NASDAQ:NVDA">NASDAQ:NVDA — NVIDIA ($141.80)</option>
+                      <option value="NASDAQ:AMD">NASDAQ:AMD — AMD ($142.30)</option>
+                      <option value="NASDAQ:AVGO">NASDAQ:AVGO — Broadcom ($176.90)</option>
+                      <option value="NYSE:CRM">NYSE:CRM — Salesforce ($334.50)</option>
+                    </optgroup>
+                    <optgroup label="Finance &amp; Consumer">
+                      <option value="NYSE:JPM">NYSE:JPM — JPMorgan ($244.80)</option>
+                      <option value="NYSE:V">NYSE:V — Visa ($312.40)</option>
+                      <option value="NYSE:WMT">NYSE:WMT — Walmart ($91.60)</option>
+                      <option value="NASDAQ:COST">NASDAQ:COST — Costco ($962.00)</option>
+                    </optgroup>
+                    <optgroup label="Crypto &amp; Commodities">
+                      <option value="COINBASE:BTCUSD">COINBASE:BTCUSD — Bitcoin ($96,450.00)</option>
+                      <option value="COINBASE:ETHUSD">COINBASE:ETHUSD — Ethereum ($3,620.00)</option>
+                      <option value="AMEX:GLD">AMEX:GLD — Gold ETF ($246.30)</option>
+                      <option value="AMEX:USO">AMEX:USO — Crude Oil ETF ($72.40)</option>
+                    </optgroup>
+                  </select>
+                  <div class="muted" id="quote-status" style="margin-top:4px; font-size:0.7rem;">Loading live prices…</div>
+                </div>
+              </div>
+            </div>
+
+            <div id="tv-container" class="tv-box"></div>
+
+            <!-- Active SL/TP Lines Overlay & Price Trigger Simulator -->
+            <div class="levels-bar">
+              <div class="level-pills" id="active-levels-display">
+                <span class="muted">No active SL/TP lines on this symbol — click <strong>Set SL/TP on chart</strong> and click the chart to place them.</span>
+              </div>
+              <div class="sim-controls">
+                <button type="button" class="btn btn-sm btn-primary" onclick="drawPreviewLinesOnChart()">
+                  Set SL/TP on chart
+                </button>
+                <button type="button" class="btn btn-sm" style="color:var(--danger);" onclick="simulateHit('SL')">
+                  Test Hit SL
+                </button>
+                <button type="button" class="btn btn-sm" style="color:var(--success);" onclick="simulateHit('TP')">
+                  Test Hit TP
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <aside class="desk-side">
+            <div class="card slip" id="order-card">
+              <span class="slip-no">Paper order</span>
+              <div class="card-header">
+                <div class="card-title">Order ticket</div>
+                <span class="muted" id="pos-summary">No open positions</span>
+              </div>
+              <div class="balance-banner">
+                <div>
+                  <div class="muted">Cash</div>
+                  <strong id="cash-display">$100,000.00</strong>
+                </div>
+                <div>
+                  <div class="muted">Portfolio</div>
+                  <strong id="equity-display">$100,000.00</strong>
+                </div>
+              </div>
+              <form onsubmit="event.preventDefault();">
+                <div class="field">
+                  <label for="order-symbol">Symbol</label>
+                  <input id="order-symbol" class="mono" value="NASDAQ:AAPL" required />
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                  <div class="field">
+                    <label for="order-qty">Quantity</label>
+                    <input id="order-qty" class="mono" type="number" step="any" min="0.0001" value="10" oninput="updateRiskPreview()" required />
+                  </div>
+                  <div class="field">
+                    <label for="order-price">Entry Price ($)</label>
+                    <input id="order-price" class="mono" type="number" step="0.01" min="0.01" value="238.50" oninput="updateRiskPreview()" required />
+                  </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                  <div class="field">
+                    <label for="order-sl" style="color: var(--danger);">Stop-Loss ($) <span class="muted" style="font-weight:400;">(Optional)</span></label>
+                    <input id="order-sl" class="mono" type="number" step="0.01" min="0.01" placeholder="e.g. 232.00" oninput="updateRiskPreview()" />
+                  </div>
+                  <div class="field">
+                    <label for="order-tp" style="color: var(--success);">Take-Profit ($) <span class="muted" style="font-weight:400;">(Optional)</span></label>
+                    <input id="order-tp" class="mono" type="number" step="0.01" min="0.01" placeholder="e.g. 251.50" oninput="updateRiskPreview()" />
+                  </div>
+                </div>
+
+                <!-- Live Risk / Reward Calculator -->
+                <div class="rr-preview" id="rr-preview">
+                  <span class="muted">Set SL &amp; TP to calculate Risk/Reward ratio</span>
+                </div>
+
+                <div class="order-actions">
+                  <button type="button" class="btn btn-buy" onclick="executeOrder('BUY')">Buy</button>
+                  <button type="button" class="btn btn-sell" onclick="executeOrder('SELL')">Sell</button>
+                </div>
+              </form>
+              <div class="paper-note">
+                <strong>Tip:</strong> Click <strong>Set SL/TP on chart</strong>, then click the chart: above your entry places the Take-Profit, below places the Stop-Loss. Drag a line to fine-tune it. You can still type exact prices here.
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <div class="card" id="modules-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">My modules (assigned to you)</div>
+              <div class="muted" id="learner-summary">Complete onboarding to personalize modules</div>
+            </div>
+            <button class="btn btn-sm" onclick="openOnboarding()">Retake Form</button>
+          </div>
+          <div id="modules-list"></div>
+        </div>
+      </section>
+
+<script>
+    const PRICES = {
+      // Mega-Cap Tech
+      "NASDAQ:AAPL": 238.50,
+      "NASDAQ:MSFT": 442.20,
+      "NASDAQ:GOOGL": 186.40,
+      "NASDAQ:AMZN": 212.75,
+      "NASDAQ:META": 592.10,
+      "NASDAQ:TSLA": 348.90,
+      // Index ETFs
+      "NYSE:SPY": 596.40,
+      "NASDAQ:QQQ": 512.80,
+      "NYSE:DIA": 442.60,
+      "NYSE:IWM": 234.15,
+      // Semiconductors & Cloud
+      "NASDAQ:NVDA": 141.80,
+      "NASDAQ:AMD": 142.30,
+      "NASDAQ:AVGO": 176.90,
+      "NYSE:CRM": 334.50,
+      // Finance & Consumer
+      "NYSE:JPM": 244.80,
+      "NYSE:V": 312.40,
+      "NYSE:WMT": 91.60,
+      "NASDAQ:COST": 962.00,
+      // Crypto & Commodities
+      "COINBASE:BTCUSD": 96450.00,
+      "COINBASE:ETHUSD": 3620.00,
+      "AMEX:GLD": 246.30,
+      "AMEX:USO": 72.40,
+    };
+
+    /* ---------------------------------------------------------------------
+     * Live quotes: the numbers above are only a fallback. /api/quotes returns
+     * current prices; we refresh the dropdown labels and PRICES every 30s.
+     * -------------------------------------------------------------------*/
+    let quotesLoaded = false;
+    async function loadQuotes() {
+      let data;
+      try {
+        const res = await fetch("/api/quotes");
+        if (!res.ok) throw new Error("quotes " + res.status);
+        data = await res.json();
+      } catch (e) {
+        setQuoteStatus(false);
+        return;
+      }
+      const live = data.prices || {};
+      if (!Object.keys(live).length) { setQuoteStatus(false); return; }
+      Object.assign(PRICES, live);
+
+      const fmt = v => "$" + Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      document.querySelectorAll("#chart-symbol-select option").forEach(opt => {
+        if (live[opt.value]) opt.textContent = opt.textContent.replace(/\(\$[^)]*\)/, `(${fmt(live[opt.value])})`);
+      });
+      setQuoteStatus(true, data.as_of);
+
+      // First live load: re-seed the ticket and practice chart around the real price.
+      if (!quotesLoaded) {
+        quotesLoaded = true;
+        if (PRICES[activeSymbol] && !(simChart && getTicketLevels(activeSymbol)?.sl && document.activeElement?.closest?.("#order-card"))) {
+          const px = PRICES[activeSymbol];
+          document.getElementById("order-price").value = px.toFixed(2);
+          document.getElementById("order-sl").value = (px * 0.975).toFixed(2);
+          document.getElementById("order-tp").value = (px * 1.05).toFixed(2);
+          updateRiskPreview();
+          renderTradingView(activeSymbol);
+        }
+      }
+      if (appState) renderAccountSummary();
+    }
+
+    function setQuoteStatus(ok, asOf) {
+      const el = document.getElementById("quote-status");
+      if (!el) return;
+      if (ok) {
+        const t = asOf ? new Date(asOf).toLocaleTimeString() : "";
+        el.textContent = `● Live prices · updated ${t}`;
+        el.style.color = "var(--success)";
+      } else {
+        el.textContent = "○ Live prices unavailable — showing last known";
+        el.style.color = "var(--warn)";
+      }
+    }
+
+    setInterval(loadQuotes, 30000);
+
+    let activeSymbol = "NASDAQ:AAPL";
+    let chartMode = "tradingview"; // "tradingview" or "simulator"
+
+    /* ---------------------------------------------------------------------
+     * Click-to-set SL/TP practice chart (canvas)
+     *   - Click the chart to place a line. In "Auto" mode a click above the entry
+     *     price places the Take-Profit and a click below places the Stop-Loss.
+     *   - Drag a SL/TP line to move it. The order ticket fields update live.
+     * -------------------------------------------------------------------*/
+    let simChart = null;
+    let simTool = "auto"; // "auto" | "sl" | "tp"
+    const SIM_PAD = { left: 14, right: 76, top: 16, bottom: 22 };
+    const SIM_NAMES = { sl: "Stop-Loss", tp: "Take-Profit" };
+
+    function getTicketLevels(symbol) {
+      const ticketSym = document.getElementById("order-symbol")?.value.trim().toUpperCase();
+      if (ticketSym !== symbol) return null;
+      const num = id => {
+        const v = parseFloat(document.getElementById(id)?.value);
+        return isNaN(v) ? null : v;
+      };
+      return { entry: num("order-price"), sl: num("order-sl"), tp: num("order-tp") };
+    }
+
+    function getPositionLevels(symbol) {
+      const pos = appState?.paper_account?.positions?.[symbol];
+      return pos ? { entry: pos.avg_cost, sl: pos.stop_loss, tp: pos.take_profit } : null;
+    }
+
+    function simYFor(p) {
+      const sc = simChart;
+      return SIM_PAD.top + ((sc.maxP - p) / (sc.maxP - sc.minP)) * (sc.H - SIM_PAD.top - SIM_PAD.bottom);
+    }
+
+    function simPriceAt(y) {
+      const sc = simChart;
+      const plotH = sc.H - SIM_PAD.top - SIM_PAD.bottom;
+      const yy = Math.min(Math.max(y, SIM_PAD.top), SIM_PAD.top + plotH);
+      return sc.maxP - ((yy - SIM_PAD.top) / plotH) * (sc.maxP - sc.minP);
+    }
+
+    // Choose the visible price range: the candles, +/-8% around the price, and any levels outside that.
+    function fitSimRange(extraPrices) {
+      const sc = simChart;
+      let lo = Math.min(...sc.candles.map(c => c.low), sc.basePrice * 0.92);
+      let hi = Math.max(...sc.candles.map(c => c.high), sc.basePrice * 1.08);
+      for (const p of extraPrices) {
+        lo = Math.min(lo, p);
+        hi = Math.max(hi, p);
+      }
+      const pad = (hi - lo) * 0.05;
+      sc.minP = lo - pad;
+      sc.maxP = hi + pad;
+    }
+
+    function buildSimChart(container, symbol) {
+      const basePrice = PRICES[symbol] || getTicketLevels(symbol)?.entry || 100;
+
+      container.innerHTML = `
+        <div style="width:100%; height:100%; display:flex; flex-direction:column;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:6px 12px; border-bottom:1px solid var(--border); font-size:0.78rem;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <strong class="mono">${escapeHtml(symbol)}</strong>
+              <span class="mono" style="color:var(--success); font-weight:700;">$${basePrice.toFixed(2)}</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <span class="muted">Click chart to set:</span>
+              <button type="button" class="btn btn-sm sim-tool" data-tool="auto" onclick="setSimTool('auto')" title="Above entry = Take-Profit, below entry = Stop-Loss">Auto</button>
+              <button type="button" class="btn btn-sm sim-tool" data-tool="sl" onclick="setSimTool('sl')">Stop-Loss</button>
+              <button type="button" class="btn btn-sm sim-tool" data-tool="tp" onclick="setSimTool('tp')">Take-Profit</button>
+              <button type="button" class="btn btn-sm" onclick="clearSimLevels()">Clear</button>
+              <button type="button" class="btn btn-sm" onclick="toggleChartMode()">Live TradingView</button>
+            </div>
+          </div>
+          <canvas id="sim-candle-canvas" style="width:100%; flex:1; min-height:0; display:block; touch-action:none; cursor:crosshair;"></canvas>
+        </div>
+      `;
+      updateSimToolButtons();
+
+      const canvas = container.querySelector("#sim-candle-canvas");
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0) {
+        simChart = null; // tab hidden: it is rebuilt when the dashboard is shown again
+        return;
+      }
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      let seed = symbol.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+      const rand = () => {
+        seed = (seed * 9301 + 49297) % 233280;
+        return seed / 233280;
+      };
+      const count = 42;
+      const candles = [];
+      let price = basePrice * 0.965;
+      for (let i = 0; i < count; i++) {
+        const vol = basePrice * 0.0085;
+        const open = price;
+        const close = i === count - 1 ? basePrice : open + (rand() - 0.47) * vol * 1.8;
+        const high = Math.max(open, close) + rand() * vol * 0.9;
+        const low = Math.min(open, close) - rand() * vol * 0.9;
+        candles.push({ open, high, low, close });
+        price = close;
+      }
+
+      simChart = {
+        container, canvas, ctx, symbol, basePrice, candles,
+        W: rect.width, H: rect.height, themeKey: currentTheme,
+        minP: 0, maxP: 1, hoverX: null, hoverY: null, drag: null,
+      };
+      fitSimRange([]);
+
+      canvas.addEventListener("pointerdown", onSimPointerDown);
+      canvas.addEventListener("pointermove", onSimPointerMove);
+      canvas.addEventListener("pointerup", onSimPointerEnd);
+      canvas.addEventListener("pointercancel", onSimPointerEnd);
+      canvas.addEventListener("pointerleave", () => {
+        if (!simChart || simChart.drag) return;
+        simChart.hoverX = simChart.hoverY = null;
+        drawSimChart();
+      });
+      drawSimChart();
+    }
+
+    function drawSimChart() {
+      const sc = simChart;
+      if (!sc) return;
+      const { ctx, W, H, candles } = sc;
+      const P = chartPalette();
+      const ticket = getTicketLevels(sc.symbol);
+      const pos = getPositionLevels(sc.symbol);
+      const prices = [ticket?.entry, ticket?.sl, ticket?.tp, pos?.entry, pos?.sl, pos?.tp].filter(Boolean);
+      if (prices.some(p => p < sc.minP || p > sc.maxP)) fitSimRange(prices);
+
+      const plotW = W - SIM_PAD.left - SIM_PAD.right;
+      const axisX = W - SIM_PAD.right;
+
+      ctx.fillStyle = P.bg;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.strokeStyle = P.grid;
+      ctx.lineWidth = 1;
+      ctx.font = `600 11px ${P.font}`;
+      ctx.fillStyle = P.text;
+      for (let g = 0; g <= 4; g++) {
+        const pVal = sc.minP + ((sc.maxP - sc.minP) * g) / 4;
+        const y = simYFor(pVal);
+        ctx.beginPath();
+        ctx.moveTo(SIM_PAD.left, y);
+        ctx.lineTo(axisX, y);
+        ctx.stroke();
+        ctx.fillText("$" + pVal.toFixed(2), axisX + 8, y + 4);
+      }
+
+      const step = plotW / candles.length;
+      const bodyW = Math.max(4, step * 0.58);
+      candles.forEach((c, idx) => {
+        const x = SIM_PAD.left + idx * step + step / 2;
+        const color = c.close >= c.open ? P.up : P.down;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(x, simYFor(c.high));
+        ctx.lineTo(x, simYFor(c.low));
+        ctx.stroke();
+        const topY = simYFor(Math.max(c.open, c.close));
+        const botY = simYFor(Math.min(c.open, c.close));
+        ctx.fillStyle = color;
+        ctx.fillRect(x - bodyW / 2, topY, bodyW, Math.max(2, botY - topY));
+      });
+
+      const drawLine = (priceVal, labelText, color, opts = {}) => {
+        const y = simYFor(priceVal);
+        ctx.save();
+        ctx.globalAlpha = opts.alpha ?? 1;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = opts.thin ? 1.2 : 1.8;
+        if (opts.dashed) ctx.setLineDash(opts.thin ? [2, 4] : [6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(SIM_PAD.left, y);
+        ctx.lineTo(axisX, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = color;
+        ctx.fillRect(axisX + 2, y - 9, SIM_PAD.right - 6, 18);
+        ctx.fillStyle = P.bg;
+        ctx.font = `700 10px ${P.font}`;
+        ctx.fillText("$" + Number(priceVal).toFixed(2), axisX + 6, y + 3.5);
+
+        const tagW = ctx.measureText(labelText).width + 12;
+        const tagY = y - 18 < SIM_PAD.top - 12 ? y + 3 : y - 18;
+        ctx.fillStyle = color;
+        ctx.fillRect(SIM_PAD.left + 6, tagY, tagW, 15);
+        ctx.fillStyle = P.bg;
+        ctx.fillText(labelText, SIM_PAD.left + 12, tagY + 11);
+
+        if (opts.handle) {
+          ctx.beginPath();
+          ctx.arc(axisX - 14, y, 5.5, 0, Math.PI * 2);
+          ctx.fillStyle = P.bg;
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = color;
+          ctx.stroke();
+        }
+        ctx.restore();
+      };
+
+      const money = v => "$" + Number(v).toFixed(2);
+      if (pos) {
+        const same = (k) => ticket && ticket[k] && Math.abs(ticket[k] - pos[k]) < 0.005;
+        if (pos.entry && !same("entry")) drawLine(pos.entry, `POSITION ENTRY ${money(pos.entry)}`, P.entry, { dashed: true, thin: true, alpha: 0.7 });
+        if (pos.tp && !same("tp")) drawLine(pos.tp, `POSITION TP ${money(pos.tp)}`, P.up, { dashed: true, thin: true, alpha: 0.7 });
+        if (pos.sl && !same("sl")) drawLine(pos.sl, `POSITION SL ${money(pos.sl)}`, P.down, { dashed: true, thin: true, alpha: 0.7 });
+      }
+      if (ticket) {
+        if (ticket.entry) drawLine(ticket.entry, `ENTRY ${money(ticket.entry)}`, P.entry, { dashed: true });
+        if (ticket.tp) drawLine(ticket.tp, `TAKE-PROFIT ${money(ticket.tp)}`, P.up, { handle: true });
+        if (ticket.sl) drawLine(ticket.sl, `STOP-LOSS ${money(ticket.sl)}`, P.down, { handle: true });
+      }
+
+      // Crosshair and a hint that says what a click will do.
+      if (sc.hoverY !== null && !sc.drag) {
+        const hoverPrice = simPriceAt(sc.hoverY);
+        const y = simYFor(hoverPrice);
+        ctx.save();
+        ctx.strokeStyle = P.cross;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 4]);
+        ctx.beginPath();
+        ctx.moveTo(SIM_PAD.left, y);
+        ctx.lineTo(axisX, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = P.tag;
+        ctx.fillRect(axisX + 2, y - 9, SIM_PAD.right - 6, 18);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `700 10px ${P.font}`;
+        ctx.fillText("$" + hoverPrice.toFixed(2), axisX + 6, y + 3.5);
+
+        const hit = simHit(sc.hoverY);
+        const entry = ticket?.entry ?? sc.basePrice;
+        const kind = hit || (simTool === "auto" ? (hoverPrice > entry ? "tp" : "sl") : simTool);
+        const text = hit ? `Drag to move ${SIM_NAMES[hit]}` : `Click to set ${SIM_NAMES[kind]}`;
+        ctx.font = `600 11px ${P.body}`;
+        const tw = ctx.measureText(text).width + 14;
+        const tx = Math.min(Math.max(SIM_PAD.left, (sc.hoverX ?? 0) + 12), axisX - tw - 4);
+        const ty = y - 26 < SIM_PAD.top - 10 ? y + 10 : y - 26;
+        ctx.fillStyle = kind === "tp" ? P.up : P.down;
+        ctx.fillRect(tx, ty, tw, 18);
+        ctx.fillStyle = P.bg;
+        ctx.fillText(text, tx + 7, ty + 13);
+        ctx.restore();
+      }
+    }
+
+    // Which draggable line (if any) is within a few pixels of this y position?
+    function simHit(y) {
+      const t = simChart && getTicketLevels(simChart.symbol);
+      if (!t) return null;
+      let best = null;
+      let bestDist = 9;
+      for (const k of ["sl", "tp"]) {
+        if (!t[k]) continue;
+        const d = Math.abs(simYFor(t[k]) - y);
+        if (d < bestDist) {
+          bestDist = d;
+          best = k;
+        }
+      }
+      return best;
+    }
+
+    // Write a SL/TP price into the order ticket. Dragging clamps to the valid side of the entry;
+    // a click on the wrong side for an explicitly chosen tool is refused with a hint.
+    function setSimLevel(kind, rawPrice, clamp) {
+      const sc = simChart;
+      let t = getTicketLevels(sc.symbol);
+      if (!t) {
+        // The ticket is pointed at a different symbol: bring it to the chart's symbol first.
+        document.getElementById("order-symbol").value = sc.symbol;
+        if (PRICES[sc.symbol]) document.getElementById("order-price").value = PRICES[sc.symbol].toFixed(2);
+        t = getTicketLevels(sc.symbol);
+      }
+      const entry = t.entry ?? sc.basePrice;
+      let price = Math.round(rawPrice * 100) / 100;
+      if (kind === "sl" && price >= entry) {
+        if (!clamp) { showToast(`Stop-Loss must be below your entry ($${entry.toFixed(2)}).`); return false; }
+        price = Math.round((entry - 0.01) * 100) / 100;
+      }
+      if (kind === "tp" && price <= entry) {
+        if (!clamp) { showToast(`Take-Profit must be above your entry ($${entry.toFixed(2)}).`); return false; }
+        price = Math.round((entry + 0.01) * 100) / 100;
+      }
+      if (price <= 0) return false;
+      document.getElementById(kind === "sl" ? "order-sl" : "order-tp").value = price.toFixed(2);
+      updateRiskPreview();
+      return true;
+    }
+
+    function simPointer(e) {
+      const r = simChart.canvas.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+
+    function onSimPointerDown(e) {
+      const sc = simChart;
+      if (!sc || e.button > 0) return;
+      const { y } = simPointer(e);
+      const hit = simHit(y);
+      if (hit) {
+        sc.drag = hit;
+      } else {
+        const price = simPriceAt(y);
+        const entry = getTicketLevels(sc.symbol)?.entry ?? sc.basePrice;
+        const kind = simTool === "auto" ? (price > entry ? "tp" : "sl") : simTool;
+        if (!setSimLevel(kind, price, false)) return;
+        sc.drag = kind;
+      }
+      try { sc.canvas.setPointerCapture(e.pointerId); } catch (err) { /* capture is only a nicety */ }
+      sc.canvas.style.cursor = "ns-resize";
+    }
+
+    function onSimPointerMove(e) {
+      const sc = simChart;
+      if (!sc) return;
+      const { x, y } = simPointer(e);
+      if (sc.drag) {
+        setSimLevel(sc.drag, simPriceAt(y), true);
+        return;
+      }
+      sc.hoverX = x;
+      sc.hoverY = y;
+      sc.canvas.style.cursor = simHit(y) ? "ns-resize" : "crosshair";
+      drawSimChart();
+    }
+
+    function onSimPointerEnd() {
+      if (!simChart) return;
+      simChart.drag = null;
+      simChart.canvas.style.cursor = "crosshair";
+      drawSimChart();
+    }
+
+    function setSimTool(tool) {
+      simTool = tool;
+      updateSimToolButtons();
+      drawSimChart();
+    }
+
+    function updateSimToolButtons() {
+      document.querySelectorAll(".sim-tool").forEach(b => b.classList.toggle("active", b.dataset.tool === simTool));
+    }
+
+    function clearSimLevels() {
+      document.getElementById("order-sl").value = "";
+      document.getElementById("order-tp").value = "";
+      updateRiskPreview();
+    }
+
+    // Rebuild the practice chart if its size no longer matches (resize, or it was built while hidden).
+    function refreshSimChartIfStale() {
+      if (chartMode !== "simulator") return;
+      const container = document.getElementById("tv-container");
+      if (!container || container.clientWidth === 0) return;
+      if (!simChart || !container.contains(simChart.canvas) || Math.abs(container.clientWidth - simChart.W) > 2) {
+        renderTradingView(activeSymbol);
+      }
+    }
+    window.addEventListener("resize", refreshSimChartIfStale);
+
+    /* ---------------------------------------------------------------------
+     * Official TradingView Widget + SL/TP Chart Toggle
+     * -------------------------------------------------------------------*/
+    function updateChartModeButton() {
+      const btn = document.getElementById("chart-mode-btn");
+      if (btn) {
+        btn.textContent = chartMode === "tradingview" ? "Click-to-set SL/TP" : "TradingView Live";
+      }
+    }
+
+    function toggleChartMode() {
+      chartMode = chartMode === "tradingview" ? "simulator" : "tradingview";
+      updateChartModeButton();
+      renderTradingView(activeSymbol);
+    }
+
+    function renderTradingView(symbol) {
+      const container = document.getElementById("tv-container");
+      if (!container) return;
+      renderActiveLevelsBar();
+      updateChartModeButton();
+
+      if (chartMode === "simulator") {
+        const canvas = simChart && container.contains(simChart.canvas) ? simChart.canvas : null;
+        const sameSize = canvas && canvas.getBoundingClientRect().width > 0 && Math.abs(canvas.getBoundingClientRect().width - simChart.W) < 1;
+        if (sameSize && simChart.symbol === symbol && simChart.themeKey === currentTheme) {
+          drawSimChart();
+        } else {
+          buildSimChart(container, symbol);
+        }
+        return;
+      }
+
+      simChart = null;
+      container.innerHTML = `
+        <tv-advanced-chart
+          symbol="${escapeHtml(symbol)}"
+          interval="60"
+          timezone="Etc/UTC"
+          theme="${themeInfo().dark ? 'dark' : 'light'}"
+          locale="en"
+          style="display:block; width:100%; height:100%;"
+        ></tv-advanced-chart>
+      `;
+    }
+
+    function drawPreviewLinesOnChart() {
+      const sym = document.getElementById("order-symbol").value.trim().toUpperCase();
+      if (sym && sym !== activeSymbol) {
+        activeSymbol = sym;
+        const sel = document.getElementById("chart-symbol-select");
+        if ([...sel.options].some(o => o.value === sym)) sel.value = sym;
+      }
+      chartMode = "simulator";
+      updateChartModeButton();
+      renderTradingView(activeSymbol);
+      showToast("Click the chart to place your Stop-Loss and Take-Profit. Drag a line to adjust it.");
+    }
+
+    function renderActiveLevelsBar() {
+      const el = document.getElementById("active-levels-display");
+      if (!el) return;
+      const pos = getPositionLevels(activeSymbol);
+      const t = getTicketLevels(activeSymbol);
+      const ticket = t && (t.sl || t.tp) ? t : null;
+      if (!pos && !ticket) {
+        el.innerHTML = `<span class="muted">No active SL/TP lines on <strong>${escapeHtml(activeSymbol)}</strong> — click <strong>Set SL/TP on chart</strong>, then click the chart to place them.</span>`;
+        return;
+      }
+      const pills = lv => `
+        ${lv.entry ? `<span class="lvl-pill lvl-entry">Entry $${Number(lv.entry).toFixed(2)}</span>` : ""}
+        ${lv.tp ? `<span class="lvl-pill lvl-tp">TP $${Number(lv.tp).toFixed(2)}</span>` : ""}
+        ${lv.sl ? `<span class="lvl-pill lvl-sl">SL $${Number(lv.sl).toFixed(2)}</span>` : ""}`;
+      el.innerHTML = [
+        pos ? `<span class="muted" style="font-weight:700;">Open Position:</span>${pills(pos)}` : "",
+        ticket ? `<span class="muted" style="font-weight:700;">Ticket Preview:</span>${pills(ticket)}` : "",
+      ].join(" ");
+    }
+
+    /* ---------------------------------------------------------------------
+     * Risk/Reward Preview & SL/TP Hit Simulator
+     * -------------------------------------------------------------------*/
+    function updateRiskPreview() {
+      const box = document.getElementById("rr-preview");
+      if (!box) return;
+      const qty = parseFloat(document.getElementById("order-qty").value);
+      const entry = parseFloat(document.getElementById("order-price").value);
+      const sl = parseFloat(document.getElementById("order-sl").value);
+      const tp = parseFloat(document.getElementById("order-tp").value);
+
+      renderActiveLevelsBar();
+      if (chartMode === "simulator") {
+        renderTradingView(activeSymbol);
+      }
+
+      if (isNaN(qty) || qty <= 0 || isNaN(entry) || entry <= 0 || (isNaN(sl) && isNaN(tp))) {
+        box.innerHTML = `<span class="muted">Set SL &amp; TP to calculate Risk/Reward ratio</span>`;
+        return;
+      }
+
+      const riskPerShare = !isNaN(sl) ? Math.abs(entry - sl) : null;
+      const rewardPerShare = !isNaN(tp) ? Math.abs(tp - entry) : null;
+      const totalRisk = riskPerShare !== null ? riskPerShare * qty : null;
+      const totalReward = rewardPerShare !== null ? rewardPerShare * qty : null;
+      const rr = (riskPerShare && riskPerShare > 0 && rewardPerShare !== null)
+        ? (rewardPerShare / riskPerShare).toFixed(2)
+        : null;
+
+      box.innerHTML = `
+        <span>${totalRisk !== null ? `Risk: <strong class="mono" style="color:var(--danger);">-$${totalRisk.toFixed(2)}</strong>` : ""}</span>
+        <span>${totalReward !== null ? `Reward: <strong class="mono" style="color:var(--success);">+$${totalReward.toFixed(2)}</strong>` : ""}</span>
+        <span>${rr !== null ? `R:R <strong class="mono">1 : ${rr}</strong>` : ""}</span>
+      `;
+    }
+
+    async function simulateHit(targetType) {
+      const pos = appState?.paper_account?.positions?.[activeSymbol];
+      if (!pos) {
+        showToast(`Open a paper position in ${activeSymbol} with SL/TP first.`);
+        return;
+      }
+      const triggerPrice = targetType === "SL" ? pos.stop_loss : pos.take_profit;
+      if (!triggerPrice) {
+        showToast(`No ${targetType === "SL" ? "Stop-Loss" : "Take-Profit"} set on ${activeSymbol}.`);
+        return;
+      }
+
+      const pnl = (triggerPrice - pos.avg_cost) * pos.shares;
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          symbol: activeSymbol,
+          side: "SELL",
+          quantity: pos.shares,
+          price: triggerPrice,
+          trigger_reason: targetType === "SL" ? "Stop-Loss Triggered" : "Take-Profit Triggered",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.detail || "Simulation failed.");
+        return;
+      }
+      appState = data;
+      renderAll();
+      renderTradingView(activeSymbol);
+      const sign = pnl >= 0 ? "+" : "-";
+      showToast(`${targetType === "SL" ? "Stop-Loss" : "Take-Profit"} hit at $${triggerPrice.toFixed(2)} (${sign}$${Math.abs(pnl).toFixed(2)})`);
+    }
+
+    function changeSymbol(symbol) {
+      activeSymbol = symbol;
+      document.getElementById("order-symbol").value = symbol;
+      if (PRICES[symbol]) {
+        const px = PRICES[symbol];
+        document.getElementById("order-price").value = px.toFixed(2);
+        document.getElementById("order-sl").value = (px * 0.975).toFixed(2);
+        document.getElementById("order-tp").value = (px * 1.05).toFixed(2);
+      }
+      updateRiskPreview();
+      renderTradingView(symbol);
+    }
+
+    async function executeOrder(side) {
+      const slRaw = document.getElementById("order-sl").value;
+      const tpRaw = document.getElementById("order-tp").value;
+      const payload = {
+        symbol: document.getElementById("order-symbol").value.trim(),
+        side,
+        quantity: parseFloat(document.getElementById("order-qty").value),
+        price: parseFloat(document.getElementById("order-price").value),
+        stop_loss: slRaw ? parseFloat(slRaw) : null,
+        take_profit: tpRaw ? parseFloat(tpRaw) : null,
+      };
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.detail || "Order rejected.");
+        return;
+      }
+      appState = data;
+      renderAll();
+      renderTradingView(activeSymbol);
+      showToast(`${side} ${payload.quantity} ${payload.symbol.toUpperCase()} filled (paper)`);
+    }
+
+    function renderAccountSummary() {
+      const acct = appState.paper_account;
+      let posValue = 0;
+      const posEntries = Object.entries(acct.positions || {});
+      for (const [sym, pos] of posEntries) {
+        const px = PRICES[sym] || pos.avg_cost || 0;
+        posValue += pos.shares * px;
+      }
+      const totalEquity = acct.cash + posValue;
+      document.getElementById("cash-display").textContent = `$${acct.cash.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      document.getElementById("equity-display").textContent = `$${totalEquity.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      document.getElementById("pos-summary").textContent = posEntries.length ? `${posEntries.length} open position(s)` : "No open positions";
+
+      // Mirror the balances into the top deck bar, tinted by profit/loss vs. the $100k start.
+      const fmt = v => "$" + v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      document.getElementById("deck-cash").textContent = fmt(acct.cash);
+      document.getElementById("deck-equity").textContent = fmt(totalEquity);
+      const chip = document.getElementById("deck-equity-chip");
+      chip.classList.toggle("up", totalEquity > 100000.005);
+      chip.classList.toggle("down", totalEquity < 99999.995);
+      refreshSimChartIfStale();
+    }
+</script>

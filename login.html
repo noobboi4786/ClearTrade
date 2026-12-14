@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="midnight">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Log in — ClearTrade</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,800&family=IBM+Plex+Mono:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&family=Space+Mono:wght@400;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <script>
+    (function () {
+      var t = localStorage.getItem("cleartrade_theme");
+      if (t === "dark") t = "midnight";
+      if (t === "light") t = "glacier";
+      document.documentElement.setAttribute("data-theme", t || "midnight");
+    })();
+  </script>
+  <style>
+    /*__THEMES__*/
+
+    /* Same design tokens and components as the landing page and trading desk. */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { color-scheme: var(--scheme); }
+    body {
+      min-height: 100vh; display: flex; flex-direction: column;
+      font-family: var(--font-body); color: var(--text); line-height: 1.55; -webkit-font-smoothing: antialiased;
+      background-color: var(--bg); background-image: var(--bg-image); background-size: var(--bg-size, auto); background-attachment: fixed;
+    }
+    body::after { content: ""; position: fixed; inset: 0; background: var(--overlay); pointer-events: none; z-index: 90; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    button { font-family: inherit; cursor: pointer; }
+    ::selection { background: var(--accent); color: var(--on-accent); }
+    .mono { font-family: var(--font-mono); }
+
+    /* Top bar with the application name */
+    .top { border-bottom: var(--bw) solid var(--border); background: var(--deck-bg); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+    .top .row { max-width: 1180px; margin: 0 auto; padding: 0 28px; height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 13px; text-decoration: none; color: var(--text); font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); text-transform: var(--display-case); font-size: 1.7rem; }
+    .brand-mark { width: 46px; height: 46px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); border-radius: var(--radius-sm); border: var(--bw) solid var(--accent); box-shadow: var(--btn-shadow), var(--glow); font-weight: 800; font-size: 1.2rem; letter-spacing: -0.04em; }
+    .top-right { display: flex; align-items: center; gap: 10px; }
+
+    .btn { border: var(--bw) solid var(--border-strong); background: var(--surface-alt); color: var(--text); padding: 10px 16px; border-radius: var(--radius-sm); font-size: 0.88rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 10px; transition: transform 120ms, background 160ms, border-color 160ms; box-shadow: var(--btn-shadow); text-transform: var(--display-case); text-decoration: none; width: auto; }
+    .btn:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--accent); transform: translate(-1px, -1px); }
+    .btn:active:not(:disabled) { transform: translate(1px, 1px); box-shadow: none; }
+    .btn:disabled { opacity: 0.6; cursor: default; }
+    .btn:focus-visible, input:focus-visible, select:focus-visible, .linkbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: var(--btn-shadow), var(--glow); }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn-block { width: 100%; padding: 13px 16px; font-size: 0.95rem; }
+    select.theme-select { background: var(--surface-alt); color: var(--text); border: var(--bw) solid var(--border-strong); border-radius: var(--radius-sm); padding: 9px 10px; font-family: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; max-width: 160px; }
+    select.theme-select option { background: var(--surface); color: var(--text); }
+
+    /* Layout */
+    main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 64px; align-items: center; max-width: 1180px; width: 100%; margin: 0 auto; padding: 48px 28px 64px; }
+    .kicker { font-family: var(--font-mono); font-size: 0.74rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); font-weight: 600; display: inline-flex; align-items: center; gap: 10px; }
+    .kicker::before { content: ""; width: 28px; height: 2px; background: var(--accent); box-shadow: var(--glow); }
+    h1 { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); text-transform: var(--display-case); font-size: clamp(2.2rem, 4.6vw, 3.6rem); line-height: 1.06; margin: 16px 0 18px; }
+    h1 em { font-style: normal; color: var(--accent); text-shadow: var(--glow); }
+    .pitch p { color: var(--text-secondary); font-size: 1.05rem; max-width: 480px; }
+    .perks { list-style: none; margin-top: 26px; display: grid; gap: 12px; }
+    .perks li { display: flex; gap: 12px; align-items: center; color: var(--text-secondary); font-size: 0.95rem; }
+    .perks .dot { width: 26px; height: 26px; flex-shrink: 0; display: grid; place-items: center; border-radius: var(--radius-sm); background: var(--accent-soft); border: var(--bw) solid var(--accent-border); color: var(--accent); }
+    .perks svg { width: 14px; height: 14px; }
+
+    /* Auth card */
+    .card { background: var(--surface); border: var(--bw) solid var(--border); border-radius: var(--radius); padding: 30px; box-shadow: var(--card-shadow); }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; margin-bottom: 24px; background: var(--surface-alt); border: var(--bw) solid var(--border); border-radius: var(--radius-sm); }
+    .tab { border: none; background: transparent; color: var(--muted); padding: 10px; border-radius: calc(var(--radius-sm) - 3px); font-weight: 700; font-size: 0.88rem; font-family: var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; transition: background 140ms, color 140ms; }
+    .tab:hover { color: var(--text); }
+    .tab.active { background: var(--accent); color: var(--on-accent); box-shadow: var(--glow); }
+    .card h2 { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); text-transform: var(--display-case); font-size: 1.5rem; line-height: 1.15; }
+    .sub { color: var(--muted); font-size: 0.9rem; margin: 6px 0 20px; }
+
+    .google { width: 100%; background: var(--surface-alt); padding: 12px 16px; font-size: 0.92rem; }
+    .google svg { width: 19px; height: 19px; }
+    .or { display: flex; align-items: center; gap: 12px; margin: 20px 0; color: var(--muted); font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; }
+    .or::before, .or::after { content: ""; flex: 1; border-top: var(--bw) solid var(--border); }
+
+    .field { margin-bottom: 14px; }
+    label { display: block; font-size: 0.74rem; font-weight: 600; margin-bottom: 5px; color: var(--text-secondary); letter-spacing: 0.02em; }
+    .input-wrap { position: relative; }
+    input { width: 100%; padding: 11px 13px; border: var(--bw) solid var(--border-strong); border-radius: var(--radius-sm); font-family: inherit; font-size: 0.92rem; background: var(--surface-alt); color: var(--text); transition: border-color 160ms, box-shadow 160ms; }
+    input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    input::placeholder { color: var(--muted); opacity: 0.7; }
+    .input-wrap input { padding-right: 62px; }
+    .peek { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--muted); font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; padding: 6px; }
+    .peek:hover { color: var(--accent); }
+    .hint { font-size: 0.74rem; color: var(--muted); margin-top: 5px; }
+    .row-between { display: flex; justify-content: space-between; align-items: center; margin: -4px 0 18px; font-size: 0.82rem; }
+    .linkbtn { background: none; border: none; color: var(--accent); font-size: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; padding: 0; }
+    .linkbtn:hover { color: var(--accent-hover); }
+    .switch { text-align: center; margin-top: 20px; font-size: 0.86rem; color: var(--muted); }
+
+    .msg { display: none; padding: 11px 13px; border-radius: var(--radius-sm); font-size: 0.86rem; margin-bottom: 16px; border: var(--bw) solid; }
+    .msg.show { display: block; }
+    .msg.error { background: var(--danger-soft); color: var(--danger); border-color: var(--danger-border); }
+    .msg.ok { background: var(--success-soft); color: var(--success); border-color: var(--success-border); }
+    .msg.info { background: var(--accent-soft); color: var(--text); border-color: var(--accent-border); }
+    .msg.warn { background: var(--warn-soft); color: var(--warn); border-color: var(--warn-border); }
+    .msg code { font-family: var(--font-mono); font-size: 0.82em; }
+
+    .legal { margin-top: 18px; font-size: 0.74rem; color: var(--muted); text-align: center; }
+    .pane { display: none; }
+    .pane.show { display: block; animation: rise 240ms cubic-bezier(0.22, 1, 0.36, 1); }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .pane.show { animation: none; } }
+
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; gap: 34px; padding-top: 32px; }
+      .pitch { order: 2; }
+    }
+    @media (max-width: 520px) {
+      .top .row { padding: 0 16px; height: 68px; }
+      .brand { font-size: 1.3rem; } .brand-mark { width: 38px; height: 38px; }
+      .card { padding: 22px 18px; }
+      select.theme-select { max-width: 104px; }
+      .hide-xs { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="row">
+      <a class="brand" href="/" aria-label="ClearTrade home"><span class="brand-mark">CT</span> ClearTrade</a>
+      <div class="top-right">
+        <select id="theme-select" class="theme-select" aria-label="Choose a theme" title="Theme"></select>
+        <a class="btn hide-xs" href="/">← Home</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="pitch">
+      <span class="kicker">Educational trading prototype</span>
+      <h1>Welcome to <em>ClearTrade</em></h1>
+      <p>Log in to pick up where you left off, or create a free account to start learning and practicing with $100,000 of paper money.</p>
+      <ul class="perks">
+        <li><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>Personalized modules and a candle-pattern course</li>
+        <li><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>Paper trading with click-to-set stop-loss and take-profit</li>
+        <li><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>An AI tutor that shows its reasoning</li>
+        <li><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>You stay signed in for 1 day, then log in again</li>
+      </ul>
+    </section>
+
+    <section class="card" aria-live="polite">
+      <div id="msg" class="msg" role="status"></div>
+
+      <!-- Tabs: shown for login + signup only -->
+      <div class="tabs" id="tabs" role="tablist">
+        <button class="tab active" id="tab-login" role="tab" onclick="setMode('login')">Log in</button>
+        <button class="tab" id="tab-signup" role="tab" onclick="setMode('signup')">Create account</button>
+      </div>
+
+      <!-- LOG IN -->
+      <div class="pane show" id="pane-login">
+        <h2>Welcome back</h2>
+        <p class="sub">Log in to your ClearTrade account.</p>
+        <button class="btn google" type="button" onclick="googleSignIn()">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+          Continue with Google
+        </button>
+        <div class="or">or with email</div>
+        <form onsubmit="emailLogin(event)" novalidate>
+          <div class="field"><label for="li-email">Email</label><input id="li-email" type="email" autocomplete="email" placeholder="you@example.com" required /></div>
+          <div class="field">
+            <label for="li-pass">Password</label>
+            <div class="input-wrap"><input id="li-pass" type="password" autocomplete="current-password" placeholder="Your password" required /><button class="peek" type="button" onclick="peek('li-pass', this)">Show</button></div>
+          </div>
+          <div class="row-between"><span></span><button class="linkbtn" type="button" onclick="setMode('forgot')">Forgot password?</button></div>
+          <button class="btn btn-primary btn-block" type="submit" id="li-btn">Log in</button>
+        </form>
+        <p class="switch">New here? <button class="linkbtn" type="button" onclick="setMode('signup')">Create an account</button></p>
+      </div>
+
+      <!-- CREATE ACCOUNT -->
+      <div class="pane" id="pane-signup">
+        <h2>Create your account</h2>
+        <p class="sub">It's free, and it takes under a minute.</p>
+        <button class="btn google" type="button" onclick="googleSignIn()">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+          Sign up with Google
+        </button>
+        <div class="or">or with email</div>
+        <form onsubmit="emailSignup(event)" novalidate>
+          <div class="field"><label for="su-name">Full name</label><input id="su-name" type="text" autocomplete="name" placeholder="Your name" required /></div>
+          <div class="field"><label for="su-email">Email</label><input id="su-email" type="email" autocomplete="email" placeholder="you@example.com" required /></div>
+          <div class="field">
+            <label for="su-pass">Password</label>
+            <div class="input-wrap"><input id="su-pass" type="password" autocomplete="new-password" placeholder="At least 8 characters" required /><button class="peek" type="button" onclick="peek('su-pass', this)">Show</button></div>
+            <div class="hint">Use 8+ characters. A mix of letters and numbers is best.</div>
+          </div>
+          <div class="field"><label for="su-pass2">Confirm password</label><input id="su-pass2" type="password" autocomplete="new-password" placeholder="Repeat your password" required /></div>
+          <button class="btn btn-primary btn-block" type="submit" id="su-btn">Create account</button>
+        </form>
+        <p class="switch">Already have an account? <button class="linkbtn" type="button" onclick="setMode('login')">Log in</button></p>
+      </div>
+
+      <!-- FORGOT PASSWORD -->
+      <div class="pane" id="pane-forgot">
+        <h2>Reset your password</h2>
+        <p class="sub">Enter your email and we'll send you a link to choose a new password.</p>
+        <form onsubmit="sendReset(event)" novalidate>
+          <div class="field"><label for="fp-email">Email</label><input id="fp-email" type="email" autocomplete="email" placeholder="you@example.com" required /></div>
+          <button class="btn btn-primary btn-block" type="submit" id="fp-btn">Send reset link</button>
+        </form>
+        <p class="switch"><button class="linkbtn" type="button" onclick="setMode('login')">← Back to log in</button></p>
+      </div>
+
+      <!-- NEW PASSWORD (arrives from the email link) -->
+      <div class="pane" id="pane-reset">
+        <h2>Choose a new password</h2>
+        <p class="sub">Pick something you haven't used before.</p>
+        <form onsubmit="saveNewPassword(event)" novalidate>
+          <div class="field">
+            <label for="rp-pass">New password</label>
+            <div class="input-wrap"><input id="rp-pass" type="password" autocomplete="new-password" placeholder="At least 8 characters" required /><button class="peek" type="button" onclick="peek('rp-pass', this)">Show</button></div>
+          </div>
+          <div class="field"><label for="rp-pass2">Confirm new password</label><input id="rp-pass2" type="password" autocomplete="new-password" placeholder="Repeat your new password" required /></div>
+          <button class="btn btn-primary btn-block" type="submit" id="rp-btn">Update password</button>
+        </form>
+      </div>
+
+      <p class="legal">Educational only — not financial advice. Virtual money only.</p>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/auth.js"></script>
+  <script>
+    /* ---------- theme switcher (shared with the rest of the app) ---------- */
+    const THEMES = [["midnight","Midnight Ledger"],["glacier","Glacier"],["paper","Paper & Ink"],["terminal","Amber Terminal"],["neon","Neon Tokyo"],["blueprint","Blueprint"],["pop","Pop Brutalist"],["forest","Matcha Forest"],["sunset","Dusk Boulevard"]];
+    const themeSel = document.getElementById("theme-select");
+    themeSel.innerHTML = THEMES.map(([id, n]) => `<option value="${id}">${n}</option>`).join("");
+    themeSel.value = document.documentElement.getAttribute("data-theme");
+    themeSel.addEventListener("change", () => {
+      document.documentElement.setAttribute("data-theme", themeSel.value);
+      localStorage.setItem("cleartrade_theme", themeSel.value);
+    });
+
+    /* ---------- small helpers ---------- */
+    const $ = (id) => document.getElementById(id);
+    const params = new URLSearchParams(location.search);
+    // Only ever redirect to a path on this site.
+    const rawNext = params.get("next") || "/app";
+    const NEXT = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/app";
+    let mode = "login";
+    let recovering = /type=recovery/.test(location.hash) || params.get("mode") === "reset";
+
+    function showMsg(text, kind = "info") {
+      const el = $("msg");
+      el.className = "msg show " + kind;
+      el.innerHTML = text;
+    }
+    function clearMsg() { $("msg").className = "msg"; $("msg").textContent = ""; }
+
+    function setMode(m) {
+      mode = m;
+      clearMsg();
+      ["login", "signup", "forgot", "reset"].forEach(p => $("pane-" + p).classList.toggle("show", p === m));
+      $("tabs").style.display = (m === "login" || m === "signup") ? "grid" : "none";
+      $("tab-login").classList.toggle("active", m === "login");
+      $("tab-signup").classList.toggle("active", m === "signup");
+      const first = document.querySelector("#pane-" + m + " input");
+      if (first) setTimeout(() => first.focus(), 40);
+    }
+
+    function peek(id, btn) {
+      const input = $(id);
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      btn.textContent = show ? "Hide" : "Show";
+    }
+
+    function busy(btnId, on, label) {
+      const b = $(btnId);
+      if (!b) return;
+      if (on) { b.dataset.label = b.textContent; b.textContent = label; b.disabled = true; }
+      else { b.textContent = b.dataset.label || b.textContent; b.disabled = false; }
+    }
+
+    function friendly(err) {
+      const m = (err && err.message) || "Something went wrong. Please try again.";
+      if (/invalid login credentials/i.test(m)) return "That email and password don't match. Check them and try again, or reset your password.";
+      if (/email not confirmed/i.test(m)) return "Please confirm your email first. We sent you a link when you signed up.";
+      if (/already registered|already been registered/i.test(m)) return "An account with this email already exists. Try logging in instead.";
+      if (/rate limit|too many/i.test(m)) return "Too many attempts. Please wait a minute and try again.";
+      if (/password should be at least|weak/i.test(m)) return "Choose a stronger password (at least 8 characters).";
+      if (/same password|different from the old/i.test(m)) return "Your new password must be different from the old one.";
+      return m;
+    }
+
+    const validEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+    function needClient() {
+      if (CT_AUTH.client) return CT_AUTH.client;
+      showMsg("Supabase isn't connected yet. Follow the setup steps, add your keys to <code>.env</code>, then restart the server.", "warn");
+      return null;
+    }
+
+    /* ---------- actions ---------- */
+    async function googleSignIn() {
+      const c = needClient(); if (!c) return;
+      clearMsg();
+      const { error } = await c.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: location.origin + "/login?next=" + encodeURIComponent(NEXT) },
+      });
+      if (error) showMsg(friendly(error), "error");
+    }
+
+    async function emailLogin(e) {
+      e.preventDefault(); clearMsg();
+      const c = needClient(); if (!c) return;
+      const email = $("li-email").value.trim(), password = $("li-pass").value;
+      if (!validEmail(email)) return showMsg("Enter a valid email address.", "error");
+      if (!password) return showMsg("Enter your password.", "error");
+      localStorage.removeItem("ct_login_at"); localStorage.removeItem("ct_session_row");   // a new login starts a new 1-day window
+      busy("li-btn", true, "Logging in…");
+      const { data, error } = await c.auth.signInWithPassword({ email, password });
+      busy("li-btn", false);
+      if (error) return showMsg(friendly(error), "error");
+      await finishLogin(data.session);
+    }
+
+    async function emailSignup(e) {
+      e.preventDefault(); clearMsg();
+      const c = needClient(); if (!c) return;
+      const name = $("su-name").value.trim(), email = $("su-email").value.trim();
+      const p1 = $("su-pass").value, p2 = $("su-pass2").value;
+      if (!name) return showMsg("Please enter your name.", "error");
+      if (!validEmail(email)) return showMsg("Enter a valid email address.", "error");
+      if (p1.length < 8) return showMsg("Your password needs at least 8 characters.", "error");
+      if (p1 !== p2) return showMsg("The two passwords don't match.", "error");
+      busy("su-btn", true, "Creating account…");
+      const { data, error } = await c.auth.signUp({
+        email, password: p1,
+        options: { data: { full_name: name }, emailRedirectTo: location.origin + "/login?next=" + encodeURIComponent(NEXT) },
+      });
+      busy("su-btn", false);
+      if (error) return showMsg(friendly(error), "error");
+      // Supabase hides whether an email exists; an empty identities list means it already does.
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0)
+        return showMsg("An account with this email already exists. Try logging in instead.", "error");
+      if (data.session) return finishLogin(data.session);           // email confirmation is switched off
+      setMode("login");
+      $("li-email").value = email;
+      showMsg("Account created! We emailed <b>" + email.replace(/</g, "&lt;") + "</b> a confirmation link. Click it, then log in here.", "ok");
+    }
+
+    async function sendReset(e) {
+      e.preventDefault(); clearMsg();
+      const c = needClient(); if (!c) return;
+      const email = $("fp-email").value.trim();
+      if (!validEmail(email)) return showMsg("Enter a valid email address.", "error");
+      busy("fp-btn", true, "Sending…");
+      const { error } = await c.auth.resetPasswordForEmail(email, { redirectTo: location.origin + "/login?mode=reset" });
+      busy("fp-btn", false);
+      if (error) return showMsg(friendly(error), "error");
+      // Same message whether or not the account exists, so emails can't be guessed.
+      showMsg("If an account exists for that email, a reset link is on its way. It can take a minute, so check your spam folder too.", "ok");
+    }
+
+    async function saveNewPassword(e) {
+      e.preventDefault(); clearMsg();
+      const c = needClient(); if (!c) return;
+      const p1 = $("rp-pass").value, p2 = $("rp-pass2").value;
+      if (p1.length < 8) return showMsg("Your password needs at least 8 characters.", "error");
+      if (p1 !== p2) return showMsg("The two passwords don't match.", "error");
+      busy("rp-btn", true, "Saving…");
+      const { error } = await c.auth.updateUser({ password: p1 });
+      busy("rp-btn", false);
+      if (error) return showMsg(friendly(error), "error");
+      recovering = false;
+      await c.auth.signOut();
+      localStorage.removeItem("ct_login_at"); localStorage.removeItem("ct_session_row");
+      history.replaceState(null, "", "/login");
+      setMode("login");
+      showMsg("Password updated. Log in with your new password.", "ok");
+    }
+
+    async function finishLogin(session) {
+      showMsg("Signed in. Taking you to the trading desk…", "ok");
+      await CT_AUTH.recordLogin(session);
+      location.replace(NEXT);
+    }
+
+    /* ---------- startup ---------- */
+    (async function start() {
+      await CT_AUTH.init();
+      if (!CT_AUTH.configured) {
+        showMsg("<b>Supabase isn't connected yet.</b> Add <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code> to your <code>.env</code> file and restart the server. The setup steps walk you through it.", "warn");
+        return;
+      }
+      if (params.get("expired")) showMsg("Your 1-day session has ended. Please log in again.", "info");
+      if (params.get("error_description")) showMsg(friendly({ message: params.get("error_description") }), "error");
+
+      // Password-recovery link: Supabase signs the user in temporarily so they can set a new password.
+      CT_AUTH.client.auth.onAuthStateChange((event, session) => {
+        if (event === "PASSWORD_RECOVERY") { recovering = true; setMode("reset"); }
+      });
+      if (recovering) { setMode("reset"); return; }
+
+      // Returning from Google (or an email-confirmation link) lands here with a session.
+      const session = await CT_AUTH.getSession();
+      if (session) {
+        if (await CT_AUTH.hasValidSession()) await finishLogin(session);
+      }
+      if (location.hash.includes("access_token") || location.hash.includes("error")) history.replaceState(null, "", location.pathname + location.search);
+    })();
+  </script>
+</body>
+</html>

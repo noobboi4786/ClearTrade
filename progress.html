@@ -1,0 +1,42 @@
+<!-- Progress & Privacy tab -->
+
+      <section id="view-progress" style="display: none;">
+        <div class="card">
+          <div class="card-title" style="margin-bottom: 10px;">Progress, Profile &amp; Privacy Controls</div>
+          <div id="progress-summary" style="margin-bottom: 14px;"></div>
+          <p class="muted" style="margin-bottom: 14px;">
+            No real money, bank details, or brokerage logins are ever requested. You can view your saved profile above or delete all local app data below.
+          </p>
+          <button class="btn" style="color: var(--danger); border-color: var(--danger-border); background: var(--danger-soft);" onclick="deleteAllData()">
+            Delete My Data &amp; Reset
+          </button>
+        </div>
+      </section>
+
+<script>
+    async function deleteAllData() {
+      if (!confirm("Delete your profile, module progress, paper trades, and chat history?")) return;
+      const res = await fetch("/api/data", { method: "DELETE" });
+      if (res.ok) {
+        Object.keys(quizUi).forEach(id => delete quizUi[id]);
+        appState = await res.json();
+        renderAll();
+        renderTradingView(activeSymbol);
+        openOnboarding();
+        showToast("All local data deleted.");
+      }
+    }
+
+    function renderProgress() {
+      const prof = appState.profile;
+      const mods = appState.modules || [];
+      const doneCount = mods.filter(m => m.completed).length;
+      const acct = appState.paper_account;
+      const reports = appState.wrong_answer_reports || [];
+
+      document.getElementById("progress-summary").innerHTML = prof
+        ? `<p><strong>Learner:</strong> ${escapeHtml(prof.name)} | <strong>Level:</strong> ${escapeHtml(prof.experience)}</p>
+           <p class="muted">Completed modules: ${doneCount}/${mods.length} | Paper orders: ${acct.orders.length} | Flagged AI answers: ${reports.length}</p>`
+        : `<p class="muted">No profile saved yet.</p>`;
+    }
+</script>

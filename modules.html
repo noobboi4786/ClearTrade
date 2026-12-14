@@ -1,0 +1,248 @@
+<!-- My modules tab -->
+
+<style>
+    /* Modules */
+    .module-item {
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 13px 14px;
+      margin-bottom: 10px;
+      background: var(--surface);
+      transition: all var(--transition);
+    }
+
+    .module-item:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-alt);
+    }
+
+    .module-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .module-check {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      cursor: pointer;
+    }
+
+    .module-check input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .lesson-panel {
+      margin-top: 11px;
+      padding-top: 11px;
+      border-top: 1px dashed var(--border);
+      font-size: 0.87rem;
+      animation: fadeSlideUp 180ms ease-out;
+    }
+
+    .quiz-opt {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface-alt);
+      color: var(--text);
+      margin-top: 7px;
+      font-size: 0.84rem;
+      font-weight: 500;
+      transition: all var(--transition);
+    }
+
+    .quiz-opt:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .quiz-opt:disabled { cursor: default; }
+    .quiz-opt.ok { background: var(--success-soft); color: var(--success); border-color: var(--success); }
+    .quiz-opt.err { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
+
+    .quiz-progress {
+      height: 6px;
+      margin-top: 8px;
+      border-radius: 99px;
+      background: var(--border);
+      overflow: hidden;
+    }
+
+    .quiz-progress div {
+      height: 100%;
+      background: var(--success);
+    }
+
+    .feedback-box.hint {
+      background: var(--accent-soft);
+      color: var(--text);
+      border: 1px solid var(--accent);
+    }
+
+    .feedback-box {
+      margin-top: 9px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 0.83rem;
+      font-weight: 500;
+    }
+
+    .ok { background: var(--success-soft); color: var(--success); border: 1px solid var(--success-border); }
+    .err { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-border); }
+</style>
+
+      <!-- Focused Sub-Views -->
+      <section id="view-modules" style="display: none;">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">All Personalized Modules</div>
+            <button class="btn btn-sm" onclick="openOnboarding()">Update Form</button>
+          </div>
+          <div id="modules-list-full"></div>
+        </div>
+      </section>
+
+<script>
+    const openLessons = {};
+
+    async function toggleModule(id) {
+      const res = await fetch(`/api/modules/${id}/toggle`, { method: "POST" });
+      if (res.ok) {
+        appState = await res.json();
+        renderAll();
+      }
+    }
+
+    // Per-module feedback for the question on screen (not saved to the server).
+    const quizUi = {};
+
+    async function submitQuiz(moduleId, questionIndex, optionIndex) {
+      const res = await fetch(`/api/modules/${moduleId}/quiz`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question_index: questionIndex, selected_option_index: optionIndex }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast("Could not check that answer. Try reloading the page.");
+        return;
+      }
+      const prev = quizUi[moduleId];
+      const wrong = prev && prev.index === questionIndex ? prev.wrong : [];
+      quizUi[moduleId] = data.correct
+        ? { index: questionIndex, wrong, correct: optionIndex, explanation: data.explanation }
+        : { index: questionIndex, wrong: [...wrong, optionIndex], hint: data.hint };
+      appState = data.state;
+      renderAll();
+      const mod = appState.modules.find(m => m.id === moduleId);
+      if (data.correct && mod.quiz_passed) showToast("Test passed & module marked complete!");
+    }
+
+    function nextQuestion(moduleId) {
+      delete quizUi[moduleId];
+      renderAll();
+    }
+
+    async function retakeQuiz(moduleId) {
+      const res = await fetch(`/api/modules/${moduleId}/quiz/reset`, { method: "POST" });
+      if (res.ok) {
+        delete quizUi[moduleId];
+        appState = await res.json();
+        renderAll();
+      }
+    }
+
+    function renderQuizHtml(m) {
+      const total = m.questions.length;
+      const done = m.answered.length;
+      const ui = quizUi[m.id];
+      const progress = `<div class="quiz-progress"><div style="width:${(done / total) * 100}%;"></div></div>`;
+      const solved = ui && ui.correct !== undefined;
+
+      // Finished: show the score once the last explanation has been dismissed.
+      if (m.quiz_passed && !solved) {
+        return `
+          ${progress}
+          <div class="feedback-box ok">Test passed! You got ${total - m.missed.length} of ${total} right on the first try.</div>
+          <button class="btn btn-sm" style="margin-top:8px;" onclick="retakeQuiz('${m.id}')">Retake test</button>
+        `;
+      }
+
+      const index = ui ? ui.index : m.questions.findIndex((_, i) => !m.answered.includes(i));
+      const q = m.questions[index];
+      return `
+        <strong>Module Test:</strong> <span class="muted">Question ${index + 1} of ${total} • ${done} correct so far</span>
+        ${progress}
+        <div style="margin-top:8px;">${escapeHtml(q.question)}</div>
+        ${q.options.map((opt, idx) => {
+          const isRight = solved && ui.correct === idx;
+          const isWrong = ui && ui.wrong.includes(idx);
+          return `<button class="quiz-opt ${isRight ? "ok" : ""} ${isWrong ? "err" : ""}" ${solved || isWrong ? "disabled" : ""} onclick="submitQuiz('${m.id}', ${index}, ${idx})">${isRight ? "✓ " : ""}${isWrong ? "✗ " : ""}${escapeHtml(opt)}</button>`;
+        }).join("")}
+        ${ui && ui.hint ? `<div class="feedback-box hint"><strong>Hint:</strong> ${escapeHtml(ui.hint)}</div>` : ""}
+        ${solved ? `
+          <div class="feedback-box ok">Correct! ${escapeHtml(ui.explanation)}</div>
+          <button class="btn btn-sm btn-primary" style="margin-top:8px;" onclick="nextQuestion('${m.id}')">${m.quiz_passed ? "See results" : "Next question"}</button>
+        ` : ""}
+      `;
+    }
+
+    function renderModulesHtml(modules) {
+      if (!modules || !modules.length) {
+        return `<div class="muted">No modules assigned yet. <button class="btn btn-sm" onclick="openOnboarding()">Fill out personalization form</button></div>`;
+      }
+      return modules.map(m => {
+        const isOpen = !!openLessons[m.id];
+        return `
+          <div class="module-item">
+            <div class="module-top">
+              <label class="module-check">
+                <input type="checkbox" ${m.completed ? "checked" : ""} onchange="toggleModule('${m.id}')" />
+                <div>
+                  <div style="font-weight: 600; font-size: 0.92rem; ${m.completed ? "text-decoration: line-through; color: var(--muted);" : ""}">${escapeHtml(m.title)}</div>
+                  <div class="muted" style="font-size: 0.78rem;">${escapeHtml(m.focus)}</div>
+                </div>
+              </label>
+              <button class="btn btn-sm" onclick="openLessons['${m.id}'] = !openLessons['${m.id}']; renderAll();">
+                ${isOpen ? "Hide" : "Open"}
+              </button>
+            </div>
+            ${isOpen ? `
+              <div class="lesson-panel">
+                <p>${escapeHtml(m.summary)}</p>
+                <p style="margin-top:6px;"><strong>Takeaway:</strong> ${escapeHtml(m.key_takeaway)}</p>
+                <div style="margin-top:10px;">
+                  ${renderQuizHtml(m)}
+                </div>
+              </div>
+            ` : ""}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderModules() {
+      const mods = appState.modules || [];
+      const doneCount = mods.filter(m => m.completed).length;
+      document.getElementById("nav-mod-count").textContent = `${doneCount}/${mods.length}`;
+
+      const prof = appState.profile;
+      document.getElementById("learner-summary").textContent = prof
+        ? `${prof.name} (${prof.experience}) • ${doneCount} of ${mods.length} modules completed`
+        : "Complete onboarding to personalize modules";
+
+      document.getElementById("modules-list").innerHTML = renderModulesHtml(mods);
+      document.getElementById("modules-list-full").innerHTML = renderModulesHtml(mods);
+    }
+</script>

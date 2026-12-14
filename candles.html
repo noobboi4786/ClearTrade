@@ -1,0 +1,293 @@
+<!-- Candle Analysis tab: learn to read candlestick patterns -->
+
+<style>
+    .cn-intro { display: grid; grid-template-columns: minmax(280px, 460px) 1fr; gap: 22px; align-items: center; }
+    .cn-anatomy { width: 100%; max-width: 460px; height: auto; background: var(--surface-alt); border: 1px solid var(--border); border-radius: 12px; }
+    .cn-anatomy text { fill: var(--text-secondary); font-size: 12px; font-weight: 600; font-family: var(--font-mono); }
+    .cn-anatomy .cn-title { fill: var(--text); font-family: var(--font-display); font-size: 12.5px; font-weight: 700; }
+    .cn-points { margin: 8px 0 0 18px; font-size: 0.87rem; color: var(--text-secondary); }
+    .cn-points li { margin-bottom: 6px; }
+
+    .cn-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-top: 10px; }
+    .cn-step { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 0.82rem; color: var(--text-secondary); }
+    .cn-step strong { display: block; color: var(--text); margin-bottom: 2px; font-size: 0.86rem; }
+
+    .cn-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+    .cn-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+    .cn-chip.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-border); }
+
+    .cn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+    .cn-card { border: 1px solid var(--border); border-radius: 12px; padding: 14px; background: var(--surface); }
+    .cn-card:hover { border-color: var(--border-strong); }
+    .cn-art { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 10px; display: flex; justify-content: center; padding: 6px 0; margin-bottom: 11px; }
+    .cn-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+    .cn-name { font-weight: 700; font-size: 1rem; letter-spacing: -0.01em; }
+    .cn-badges { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+    .cn-badge { font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-alt); color: var(--muted); white-space: nowrap; }
+    .cn-badge.bullish { background: var(--success-soft); color: var(--success); border-color: var(--success-border); }
+    .cn-badge.bearish { background: var(--danger-soft); color: var(--danger); border-color: var(--danger-border); }
+    .cn-field { margin-top: 8px; font-size: 0.83rem; color: var(--text-secondary); }
+    .cn-field b { display: block; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 1px; }
+    .cn-field.warn b { color: var(--warn); }
+
+    .cn-quiz-art { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 10px; display: flex; justify-content: center; padding: 6px 0; max-width: 360px; }
+    .cn-opt { display: block; width: 100%; max-width: 360px; text-align: left; padding: 9px 12px; margin-top: 7px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-alt); color: var(--text); font-size: 0.86rem; font-weight: 600; transition: all var(--transition); }
+    .cn-opt:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+    .cn-opt:disabled { cursor: default; }
+    .cn-opt.right { background: var(--success-soft); color: var(--success); border-color: var(--success); }
+    .cn-opt.wrong { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
+    .cn-feedback { margin-top: 10px; padding: 10px 12px; border-radius: 8px; font-size: 0.85rem; background: var(--accent-soft); border: 1px solid var(--accent-border); max-width: 560px; }
+
+    @media (max-width: 960px) {
+      .cn-intro { grid-template-columns: 1fr; }
+    }
+</style>
+
+      <section id="view-candles" style="display: none;">
+        <div class="card" style="margin-bottom: 18px;">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Candle Analysis on Charts</div>
+              <div class="muted">Learn to read candlesticks, spot well-known patterns, and judge what they may be hinting at. Educational only: patterns show probabilities, never guarantees.</div>
+            </div>
+          </div>
+
+          <div class="cn-intro">
+            <svg class="cn-anatomy" viewBox="0 0 460 214" role="img" aria-label="Anatomy of a bullish and a bearish candle">
+              <text class="cn-title" x="100" y="16" text-anchor="middle">Bullish candle</text>
+              <text class="cn-title" x="330" y="16" text-anchor="middle">Bearish candle</text>
+
+              <line x1="100" y1="34" x2="100" y2="194" style="stroke:var(--up)" stroke-width="3" />
+              <rect x="82" y="80" width="36" height="70" style="fill:var(--up)" rx="2" />
+              <line x1="120" y1="80" x2="126" y2="80" stroke="currentColor" opacity="0.4" />
+              <line x1="120" y1="150" x2="126" y2="150" stroke="currentColor" opacity="0.4" />
+              <text x="130" y="38">High</text>
+              <text x="130" y="84">Close</text>
+              <text x="130" y="154">Open</text>
+              <text x="130" y="198">Low</text>
+
+              <line x1="330" y1="34" x2="330" y2="194" style="stroke:var(--down)" stroke-width="3" />
+              <rect x="312" y="80" width="36" height="70" style="fill:var(--down)" rx="2" />
+              <line x1="350" y1="80" x2="356" y2="80" stroke="currentColor" opacity="0.4" />
+              <line x1="350" y1="150" x2="356" y2="150" stroke="currentColor" opacity="0.4" />
+              <text x="360" y="38">High</text>
+              <text x="360" y="84">Open</text>
+              <text x="360" y="154">Close</text>
+              <text x="360" y="198">Low</text>
+            </svg>
+
+            <div>
+              <strong>How to read one candle</strong>
+              <ul class="cn-points">
+                <li><strong>Body:</strong> the distance between open and close. A long body means one side dominated; a tiny body means a standoff.</li>
+                <li><strong>Wicks (shadows):</strong> the thin lines show prices that were visited but rejected. A long upper wick means buyers were pushed back down; a long lower wick means sellers were pushed back up.</li>
+                <li><strong>Colour:</strong> green (bullish) closed above its open; red (bearish) closed below its open.</li>
+                <li><strong>One candle is one vote.</strong> Patterns combine a few candles, and where they appear matters more than their shape.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div style="margin-top: 16px;">
+            <strong>Before trusting any pattern, run this checklist</strong>
+            <div class="cn-steps">
+              <div class="cn-step"><strong>1. Trend</strong>Reversal patterns need something to reverse. A hammer matters after a decline, not in the middle of a rise.</div>
+              <div class="cn-step"><strong>2. Location</strong>Patterns at support or resistance carry more weight than ones in empty space.</div>
+              <div class="cn-step"><strong>3. Confirmation</strong>Wait for the next candle to agree before acting.</div>
+              <div class="cn-step"><strong>4. Risk</strong>The pattern's own high or low is a natural stop-loss level. Size the trade so being wrong is affordable.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 18px;">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Pattern Library</div>
+              <div class="muted" id="cn-count">Loading patterns...</div>
+            </div>
+          </div>
+          <div class="cn-toolbar">
+            <div class="cn-filters" id="cn-filters"></div>
+            <input id="cn-search" type="search" style="max-width: 240px;" placeholder="Search patterns..." oninput="renderCandles()" />
+          </div>
+          <div class="muted" style="margin-bottom: 12px;">
+            In each picture the faded candles are the trend leading in, and the highlighted candles are the pattern itself.
+          </div>
+          <div id="cn-cards" class="cn-grid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Test Yourself: Name That Pattern</div>
+              <div class="muted" id="cn-score">Look at the candles and pick the pattern.</div>
+            </div>
+          </div>
+          <div id="cn-quiz"></div>
+        </div>
+      </section>
+
+<script>
+    let candleData = null;
+    let candleLoading = false;
+    let candleLoadFailed = false;
+    let candleFilter = "all";
+    const candleQuiz = { id: null, options: [], picked: null, score: 0, total: 0 };
+
+    async function loadCandles() {
+      if (candleData || candleLoading || candleLoadFailed) return;
+      candleLoading = true;
+      try {
+        const res = await fetch("/api/candles");
+        if (!res.ok) throw new Error("bad response");
+        candleData = await res.json();
+      } catch (err) {
+        candleLoadFailed = true;
+        document.getElementById("cn-count").textContent = "Could not load the pattern library. Reload the page to try again.";
+      } finally {
+        candleLoading = false;
+      }
+      renderCandles();
+    }
+
+    // Draw a pattern as an SVG: faded context candles for the prior trend, then the pattern highlighted.
+    function candleSvg(p, label) {
+      const first = p.candles[0];
+      const level = first[0];
+      const context = [];
+      for (let j = 0; j < 3 && p.trend !== "none"; j++) {
+        const base = p.trend === "down" ? level + (3 - j) * 7 : level - (3 - j) * 7;
+        context.push(p.trend === "down"
+          ? [base + 4, base + 6, base - 5, base - 3]
+          : [base - 4, base + 5, base - 6, base + 3]);
+      }
+      const all = [...context, ...p.candles];
+      const lo = Math.min(...all.map(c => c[2]));
+      const hi = Math.max(...all.map(c => c[1]));
+      const padV = (hi - lo) * 0.08;
+      const H = 150, top = 8, bottom = 8, slot = 34, bodyW = 16;
+      const W = Math.max(150, all.length * slot + 16);
+      const x0 = (W - all.length * slot) / 2;
+      const y = v => top + ((hi + padV - v) / (hi - lo + 2 * padV)) * (H - top - bottom);
+
+      const highlight = `<rect x="${x0 + context.length * slot - 2}" y="2" width="${p.candles.length * slot + 4}" height="${H - 4}" rx="8" style="fill:var(--accent-soft); stroke:var(--accent-border); stroke-width:1;" />`;
+      const bodies = all.map((c, i) => {
+        const [o, h, l, cl] = c;
+        const cx = x0 + i * slot + slot / 2;
+        const color = cl >= o ? "var(--up)" : "var(--down)";
+        const faded = i < context.length ? ' opacity="0.4"' : "";
+        const bodyTop = y(Math.max(o, cl));
+        const bodyH = Math.max(2, y(Math.min(o, cl)) - bodyTop);
+        return `<g${faded}>
+          <line x1="${cx}" y1="${y(h)}" x2="${cx}" y2="${y(l)}" style="stroke:${color}" stroke-width="2" />
+          <rect x="${cx - bodyW / 2}" y="${bodyTop}" width="${bodyW}" height="${bodyH}" style="fill:${color}" rx="1.5" />
+        </g>`;
+      }).join("");
+      return `<svg viewBox="0 0 ${W} ${H}" style="width:${W}px; height:${H}px; max-width:100%;" role="img" aria-label="${escapeHtml(label)}">${highlight}${bodies}</svg>`;
+    }
+
+    const SIGNAL_LABEL = { bullish: "Bullish", bearish: "Bearish", neutral: "Indecision" };
+    const SIZE_LABEL = { single: "1 candle", two: "2 candles", three: "3 candles" };
+
+    function setCandleFilter(f) {
+      candleFilter = f;
+      renderCandles();
+    }
+
+    function renderCandleCards() {
+      const q = (document.getElementById("cn-search")?.value || "").trim().toLowerCase();
+      const counts = { all: candleData.length };
+      for (const p of candleData) counts[p.signal] = (counts[p.signal] || 0) + 1;
+
+      document.getElementById("cn-filters").innerHTML = [["all", "All"], ["bullish", "Bullish"], ["bearish", "Bearish"], ["neutral", "Indecision"]]
+        .map(([key, text]) => `<button type="button" class="btn btn-sm cn-chip ${candleFilter === key ? "active" : ""}" onclick="setCandleFilter('${key}')">${text} (${counts[key] || 0})</button>`)
+        .join("");
+
+      const shown = candleData.filter(p =>
+        (candleFilter === "all" || p.signal === candleFilter) &&
+        (!q || [p.name, p.look, p.meaning, p.signal].join(" ").toLowerCase().includes(q))
+      );
+      document.getElementById("cn-count").textContent = `${shown.length} of ${candleData.length} patterns`;
+      document.getElementById("cn-cards").innerHTML = shown.length
+        ? shown.map(p => `
+            <div class="cn-card">
+              <div class="cn-art">${candleSvg(p, p.name + " candlestick pattern")}</div>
+              <div class="cn-head">
+                <span class="cn-name">${escapeHtml(p.name)}</span>
+                <span class="cn-badges">
+                  <span class="cn-badge ${p.signal}">${SIGNAL_LABEL[p.signal]}</span>
+                  <span class="cn-badge">${SIZE_LABEL[p.category]}</span>
+                </span>
+              </div>
+              <div class="cn-field"><b>What it looks like</b>${escapeHtml(p.look)}</div>
+              <div class="cn-field"><b>What traders read into it</b>${escapeHtml(p.meaning)}</div>
+              <div class="cn-field"><b>Confirmation to wait for</b>${escapeHtml(p.confirm)}</div>
+              <div class="cn-field warn"><b>Watch out</b>${escapeHtml(p.caution)}</div>
+            </div>
+          `).join("")
+        : `<div class="muted">No patterns match your search.</div>`;
+    }
+
+    function shuffled(list) {
+      const a = [...list];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function nextCandleQuestion() {
+      const target = shuffled(candleData.filter(p => p.id !== candleQuiz.id))[0];
+      const wrong = shuffled(candleData.filter(p => p.id !== target.id)).slice(0, 3);
+      candleQuiz.id = target.id;
+      candleQuiz.options = shuffled([target, ...wrong]).map(p => p.id);
+      candleQuiz.picked = null;
+      renderCandleQuiz();
+    }
+
+    function answerCandleQuiz(id) {
+      if (candleQuiz.picked) return;
+      candleQuiz.picked = id;
+      candleQuiz.total += 1;
+      if (id === candleQuiz.id) candleQuiz.score += 1;
+      renderCandleQuiz();
+    }
+
+    function renderCandleQuiz() {
+      const el = document.getElementById("cn-quiz");
+      const target = candleData.find(p => p.id === candleQuiz.id);
+      const done = candleQuiz.picked !== null;
+      document.getElementById("cn-score").textContent = candleQuiz.total
+        ? `Score: ${candleQuiz.score} of ${candleQuiz.total} correct`
+        : "Look at the candles and pick the pattern.";
+      el.innerHTML = `
+        <div class="cn-quiz-art">${candleSvg(target, "Mystery candlestick pattern")}</div>
+        <div class="muted" style="margin-top:6px;">Faded candles show the trend leading in. Which pattern is highlighted?</div>
+        ${candleQuiz.options.map(id => {
+          const opt = candleData.find(p => p.id === id);
+          const cls = done ? (id === candleQuiz.id ? "right" : id === candleQuiz.picked ? "wrong" : "") : "";
+          return `<button type="button" class="cn-opt ${cls}" ${done ? "disabled" : ""} onclick="answerCandleQuiz('${id}')">${done && id === candleQuiz.id ? "✓ " : ""}${done && cls === "wrong" ? "✗ " : ""}${escapeHtml(opt.name)}</button>`;
+        }).join("")}
+        ${done ? `
+          <div class="cn-feedback">
+            <strong>${candleQuiz.picked === candleQuiz.id ? "Correct!" : `Not quite. This is a ${escapeHtml(target.name)}.`}</strong>
+            ${escapeHtml(target.look)}
+            <div style="margin-top:6px;"><strong>Why it matters:</strong> ${escapeHtml(target.meaning)}</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-primary" style="margin-top:10px;" onclick="nextCandleQuestion()">Next pattern</button>
+        ` : ""}
+      `;
+    }
+
+    function renderCandles() {
+      const view = document.getElementById("view-candles");
+      if (!view || view.style.display === "none") return;
+      if (!candleData) {
+        loadCandles();
+        return;
+      }
+      renderCandleCards();
+      if (candleQuiz.id === null) nextCandleQuestion();
+      else renderCandleQuiz();
+    }
+</script>
