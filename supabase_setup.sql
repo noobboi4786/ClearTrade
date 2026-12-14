@@ -77,6 +77,12 @@ create policy "Users read own sessions"   on public.user_sessions for select usi
 create policy "Users insert own sessions" on public.user_sessions for insert with check (auth.uid() = user_id);
 create policy "Users update own sessions" on public.user_sessions for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
+-- ---------------------------------------------------------------- permissions
+-- Some Supabase projects don't give signed-in users access to new tables automatically.
+-- The row level security policies above still limit everyone to their own rows.
+grant select, insert, update on public.profiles      to authenticated;
+grant select, insert, update on public.user_sessions to authenticated;
+
 -- Handy check after you have logged in once:
 --   select * from public.profiles;
 --   select * from public.user_sessions order by started_at desc;

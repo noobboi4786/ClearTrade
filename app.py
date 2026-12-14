@@ -1006,6 +1006,13 @@ def serve_auth_js():
     return Response(path.read_text(encoding="utf-8"), media_type="application/javascript")
 
 
+@app.get("/favicon.svg")
+@app.get("/favicon.ico")
+def serve_favicon():
+    """The "CT" icon shown on the browser tab."""
+    return Response((BASE_DIR / "favicon.svg").read_text(encoding="utf-8"), media_type="image/svg+xml")
+
+
 @app.get("/api/config")
 def public_config():
     """Public Supabase settings for the browser. The anon key is meant to be public;
