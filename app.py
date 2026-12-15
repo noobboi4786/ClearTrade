@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -1186,8 +1187,17 @@ def reset_quiz(module_id: str):
     raise HTTPException(status_code=404, detail="Module not found")
 
 
+# Orders can come from the user and from the automatic SL/TP check at the same time.
+_order_lock = threading.RLock()
+
+
 @app.post("/api/orders")
 def place_order(order: OrderPayload):
+    with _order_lock:
+        return _place_order(order)
+
+
+def _place_order(order: OrderPayload) -> dict:
     state = load_state()
     acct = state["paper_account"]
     symbol = order.symbol.strip().upper()
@@ -1244,6 +1254,41 @@ def place_order(order: OrderPayload):
     return state
 
 
+@app.post("/api/positions/check")
+def check_positions():
+    """Sell any paper position whose live price has reached its stop-loss or take-profit.
+    Prices are fetched here, never taken from the browser."""
+    held = [
+        symbol
+        for symbol, pos in load_state()["paper_account"]["positions"].items()
+        if symbol in QUOTE_SYMBOLS and (pos.get("stop_loss") or pos.get("take_profit"))
+    ]
+    # A symbol whose quote fails is skipped: never sell on an old price.
+    live = {symbol: price for symbol, price in map(_fetch_quote, held) if price}
+
+    triggered = []
+    with _order_lock:
+        state = load_state()
+        for symbol, price in live.items():
+            pos = state["paper_account"]["positions"].get(symbol)
+            if not pos:
+                continue
+            if pos.get("stop_loss") and price <= pos["stop_loss"]:
+                reason = "Stop-Loss Triggered"
+            elif pos.get("take_profit") and price >= pos["take_profit"]:
+                reason = "Take-Profit Triggered"
+            else:
+                continue
+            shares = pos["shares"]
+            pnl = round((price - pos["avg_cost"]) * shares, 2)
+            state = _place_order(OrderPayload.model_construct(
+                symbol=symbol, side="SELL", quantity=shares, price=price,
+                stop_loss=None, take_profit=None, trigger_reason=reason,
+            ))
+            triggered.append({"symbol": symbol, "reason": reason, "price": price, "pnl": pnl})
+    return {"triggered": triggered, "state": state}
+
+
 @app.post("/api/tutor/ask")
 def ask_tutor(payload: TutorMessagePayload):
     state = load_state()
@@ -1253,6 +1298,8 @@ def ask_tutor(payload: TutorMessagePayload):
         "text": payload.question.strip(),
     }
     ai_msg = generate_tutor_reply(payload.question, state)
+    # The reply can take a while: reload so a sale made meanwhile isn't overwritten.
+    state = load_state()
     state["tutor_history"].extend([user_msg, ai_msg])
     save_state(state)
     return {"user_message": user_msg, "ai_message": ai_msg, "state": state}

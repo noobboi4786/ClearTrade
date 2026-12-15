@@ -120,6 +120,13 @@
           </svg>
           Practice
         </button>
+        <button class="nav-btn" data-view="calculators" title="Calculators" onclick="switchView('calculators', this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="5" y="2" width="14" height="20" rx="2"></rect><path d="M9 7h6"></path>
+            <path d="M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"></path>
+          </svg>
+          SIP
+        </button>
         <button class="nav-btn" data-view="tutor" title="AI tutor" onclick="switchView('tutor', this)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
@@ -167,6 +174,7 @@
       modules:   ["Your curriculum", "My modules"],
       candles:   ["Chart literacy", "Candle analysis"],
       practice:  ["Paper money", "Practice trading"],
+      calculators: ["Plan ahead", "Calculators"],
       tutor:     ["Ask anything", "AI tutor"],
       flagged:   ["Quality control", "Flagged responses"],
       faq:       ["Myths & answers", "Common Q&A"],

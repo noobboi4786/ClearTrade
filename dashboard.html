@@ -77,6 +77,10 @@
       background: var(--surface-alt); border: var(--bw) dashed var(--border-strong);
       font-size: 0.77rem; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;
     }
+    .size-helper { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 0.77rem; }
+    .size-helper label { flex: 1; margin: 0; }
+    .size-helper input { width: 68px; }
+    .rr-warn { flex-basis: 100%; color: var(--warn); font-weight: 600; }
     .order-actions { display: flex; gap: 10px; margin-top: 4px; }
     .paper-note {
       margin-top: 12px; padding: 9px 11px; border-radius: var(--radius-sm);
@@ -210,6 +214,14 @@
                   </div>
                 </div>
 
+                <!-- Position size helper -->
+                <div class="size-helper">
+                  <label for="risk-pct">Risk per trade (%)</label>
+                  <input id="risk-pct" class="mono" type="number" step="0.5" min="0.1" max="100" value="1" />
+                  <button type="button" class="btn btn-sm" onclick="sizePosition()">Size my order</button>
+                </div>
+                <div class="muted" id="size-note" style="margin:-4px 0 10px; font-size:0.72rem;">Sets the quantity so that hitting your stop-loss loses about this much of your portfolio.</div>
+
                 <!-- Live Risk / Reward Calculator -->
                 <div class="rr-preview" id="rr-preview">
                   <span class="muted">Set SL &amp; TP to calculate Risk/Reward ratio</span>
@@ -308,6 +320,7 @@
         }
       }
       if (appState) renderAccountSummary();
+      checkLevels();
     }
 
     function setQuoteStatus(ok, asOf) {
@@ -784,36 +797,105 @@
      * Risk/Reward Preview & SL/TP Hit Simulator
      * -------------------------------------------------------------------*/
     function updateRiskPreview() {
-      const box = document.getElementById("rr-preview");
-      if (!box) return;
-      const qty = parseFloat(document.getElementById("order-qty").value);
-      const entry = parseFloat(document.getElementById("order-price").value);
-      const sl = parseFloat(document.getElementById("order-sl").value);
-      const tp = parseFloat(document.getElementById("order-tp").value);
-
       renderActiveLevelsBar();
       if (chartMode === "simulator") {
         renderTradingView(activeSymbol);
       }
+      renderRiskBox();
+    }
 
-      if (isNaN(qty) || qty <= 0 || isNaN(entry) || entry <= 0 || (isNaN(sl) && isNaN(tp))) {
-        box.innerHTML = `<span class="muted">Set SL &amp; TP to calculate Risk/Reward ratio</span>`;
+    // Cash plus open positions at the latest known prices.
+    function portfolioValue() {
+      const acct = appState?.paper_account;
+      if (!acct) return 100000;
+      return Object.entries(acct.positions || {}).reduce(
+        (sum, [sym, pos]) => sum + pos.shares * (PRICES[sym] || pos.avg_cost || 0), acct.cash);
+    }
+
+    function renderRiskBox() {
+      const box = document.getElementById("rr-preview");
+      if (!box) return;
+      const num = id => parseFloat(document.getElementById(id).value);
+      const qty = num("order-qty"), entry = num("order-price"), sl = num("order-sl"), tp = num("order-tp");
+
+      if (!(qty > 0) || !(entry > 0)) {
+        box.innerHTML = `<span class="muted">Enter a quantity and price to see your risk</span>`;
         return;
       }
 
-      const riskPerShare = !isNaN(sl) ? Math.abs(entry - sl) : null;
-      const rewardPerShare = !isNaN(tp) ? Math.abs(tp - entry) : null;
-      const totalRisk = riskPerShare !== null ? riskPerShare * qty : null;
-      const totalReward = rewardPerShare !== null ? rewardPerShare * qty : null;
-      const rr = (riskPerShare && riskPerShare > 0 && rewardPerShare !== null)
-        ? (rewardPerShare / riskPerShare).toFixed(2)
-        : null;
+      const equity = portfolioValue();
+      const risk = sl > 0 && sl < entry ? (entry - sl) * qty : null;
+      const reward = tp > entry ? (tp - entry) * qty : null;
+      const pct = risk !== null ? (risk / equity) * 100 : null;
+      const cash = appState?.paper_account?.cash;
+
+      const warnings = [];
+      if (isNaN(sl)) warnings.push("No stop-loss: the whole position is at risk.");
+      else if (risk === null) warnings.push("For a buy, the stop-loss must be below your entry.");
+      if (tp <= entry) warnings.push("For a buy, the take-profit must be above your entry.");
+      if (pct > 2) warnings.push("This risks more than 2% of your portfolio on one trade.");
+      if (cash !== undefined && qty * entry > cash) warnings.push("This buy costs more than your cash.");
 
       box.innerHTML = `
-        <span>${totalRisk !== null ? `Risk: <strong class="mono" style="color:var(--danger);">-$${totalRisk.toFixed(2)}</strong>` : ""}</span>
-        <span>${totalReward !== null ? `Reward: <strong class="mono" style="color:var(--success);">+$${totalReward.toFixed(2)}</strong>` : ""}</span>
-        <span>${rr !== null ? `R:R <strong class="mono">1 : ${rr}</strong>` : ""}</span>
+        ${risk !== null ? `<span>Risk: <strong class="mono" style="color:var(--danger);">-$${risk.toFixed(2)}</strong> (${pct.toFixed(2)}%)</span>` : ""}
+        ${reward !== null ? `<span>Reward: <strong class="mono" style="color:var(--success);">+$${reward.toFixed(2)}</strong></span>` : ""}
+        ${risk !== null && reward !== null ? `<span>R:R <strong class="mono">1 : ${(reward / risk).toFixed(2)}</strong></span>` : ""}
+        ${warnings.map(w => `<span class="rr-warn">⚠ ${w}</span>`).join("")}
       `;
+    }
+
+    // Position size = money you're willing to lose / loss per share, limited by cash.
+    function sizePosition() {
+      const num = id => parseFloat(document.getElementById(id).value);
+      const note = document.getElementById("size-note");
+      const entry = num("order-price"), sl = num("order-sl"), pct = num("risk-pct");
+      if (!(entry > 0) || !(sl > 0) || sl >= entry) {
+        note.textContent = "Set a stop-loss below your entry price first.";
+        return;
+      }
+      if (!(pct > 0) || pct > 100) {
+        note.textContent = "Choose a risk between 0.1% and 100%.";
+        return;
+      }
+      const symbol = document.getElementById("order-symbol").value.trim().toUpperCase();
+      const step = symbol.startsWith("COINBASE:") ? 10000 : 1; // crypto allows fractions
+      const byRisk = (portfolioValue() * pct / 100) / (entry - sl);
+      const cash = appState?.paper_account?.cash ?? 100000;
+      const qty = Math.floor(Math.min(byRisk, cash / entry, 100000) * step) / step;
+      if (!(qty > 0)) {
+        note.textContent = "Even the smallest order is over this limit. Raise the risk % or move the stop-loss closer.";
+        return;
+      }
+      document.getElementById("order-qty").value = qty;
+      const limited = qty < Math.floor(byRisk * step) / step;
+      note.textContent = `Quantity set to ${qty}: a stop-loss hit would lose about $${((entry - sl) * qty).toFixed(2)}.` +
+        (limited ? " Limited by your available cash." : "");
+      updateRiskPreview();
+    }
+
+    // Ask the server to close positions whose live price has reached SL or TP.
+    let checkingLevels = false;
+    async function checkLevels() {
+      if (checkingLevels || !appState) return;
+      const positions = Object.values(appState.paper_account.positions || {});
+      if (!positions.some(p => p.stop_loss || p.take_profit)) return;
+      checkingLevels = true;
+      try {
+        const res = await fetch("/api/positions/check", { method: "POST" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data.triggered.length) return;
+        appState = data.state;
+        renderAll();
+        renderTradingView(activeSymbol);
+        showToast(data.triggered.map(t =>
+          `${t.reason.replace(" Triggered", "")} hit: sold ${t.symbol} at $${t.price.toFixed(2)} (${t.pnl >= 0 ? "+" : "-"}$${Math.abs(t.pnl).toFixed(2)})`
+        ).join(" · "));
+      } catch (e) {
+        /* offline: try again on the next refresh */
+      } finally {
+        checkingLevels = false;
+      }
     }
 
     async function simulateHit(targetType) {
@@ -913,5 +995,6 @@
       chip.classList.toggle("up", totalEquity > 100000.005);
       chip.classList.toggle("down", totalEquity < 99999.995);
       refreshSimChartIfStale();
+      renderRiskBox();
     }
 </script>

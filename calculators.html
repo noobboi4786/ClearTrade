@@ -1,0 +1,104 @@
+<!-- Calculators tab: SIP (fixed monthly investment) -->
+
+<style>
+    .sip-grid { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 22px; align-items: start; }
+    .sip-cases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+    .sip-case {
+      padding: 12px 14px; border-radius: var(--radius-sm);
+      background: var(--surface-alt); border: var(--bw) solid var(--border);
+    }
+    .sip-case.chosen { background: var(--accent-soft); border-color: var(--accent-border); }
+    .sip-case strong { display: block; font-family: var(--font-mono); font-size: 1.1rem; margin: 3px 0; overflow-wrap: anywhere; }
+    .sip-table-wrap { overflow-x: auto; max-height: 420px; }
+    @media (max-width: 900px) { .sip-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) { .sip-cases { grid-template-columns: 1fr; } }
+</style>
+
+      <section id="view-calculators" style="display: none;">
+        <div class="sip-grid">
+          <div class="card">
+            <div class="card-title" style="margin-bottom: 4px;">SIP calculator</div>
+            <p class="muted" style="margin-bottom: 14px;">A SIP (systematic investment plan) means investing the same amount every month.</p>
+            <form onsubmit="event.preventDefault();" oninput="renderSip()">
+              <div class="field">
+                <label for="sip-currency">Currency</label>
+                <select id="sip-currency">
+                  <option value="USD">US dollar ($)</option>
+                  <option value="INR">Indian rupee (₹)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sip-amount">Monthly investment</label>
+                <input id="sip-amount" class="mono" type="number" min="1" step="any" value="500" />
+              </div>
+              <div class="field">
+                <label for="sip-years">Number of years</label>
+                <input id="sip-years" class="mono" type="number" min="1" max="50" step="1" value="10" />
+              </div>
+              <div class="field">
+                <label for="sip-rate">Assumed yearly return (%)</label>
+                <input id="sip-rate" class="mono" type="number" min="0" max="30" step="0.5" value="10" />
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="sip-cases" id="sip-cases"></div>
+            <div class="sip-table-wrap" id="sip-table"></div>
+            <p class="muted" style="margin-top: 12px;">
+              Educational estimate only. Real returns change from year to year, can be negative, and are never guaranteed.
+              Fees, taxes and inflation are not included. Returns are compounded monthly at one twelfth of the yearly rate,
+              with each instalment paid at the start of the month.
+            </p>
+          </div>
+        </div>
+      </section>
+
+<script>
+    // Value of `monthly` paid at the start of each month for `months` months.
+    function sipValue(monthly, yearlyRate, months) {
+      const i = yearlyRate / 1200;
+      if (i === 0) return monthly * months;
+      return monthly * ((Math.pow(1 + i, months) - 1) / i) * (1 + i);
+    }
+
+    function renderSip() {
+      const amount = parseFloat(document.getElementById("sip-amount").value);
+      const years = Math.floor(parseFloat(document.getElementById("sip-years").value));
+      const rate = parseFloat(document.getElementById("sip-rate").value);
+      const cases = document.getElementById("sip-cases");
+      const table = document.getElementById("sip-table");
+
+      if (!(amount > 0) || !(years >= 1 && years <= 50) || !(rate >= 0 && rate <= 30)) {
+        cases.innerHTML = `<p class="muted">Enter an amount, 1 to 50 years and a return from 0 to 30%.</p>`;
+        table.innerHTML = "";
+        return;
+      }
+
+      const currency = document.getElementById("sip-currency").value;
+      const money = v => new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US",
+        { style: "currency", currency, maximumFractionDigits: 0 }).format(v);
+      const invested = amount * years * 12;
+
+      cases.innerHTML = [["Lower", Math.max(0, rate - 4)], ["Your rate", rate], ["Higher", rate + 4]].map(([name, r]) => {
+        const value = sipValue(amount, r, years * 12);
+        return `<div class="sip-case ${name === "Your rate" ? "chosen" : ""}">
+          <div class="muted">${name}: ${r}% a year</div>
+          <strong>${money(value)}</strong>
+          <div class="muted">Gain ${money(value - invested)}</div>
+        </div>`;
+      }).join("");
+
+      table.innerHTML = `<table><thead><tr><th>Year</th><th>You invested</th><th>Estimated gain</th><th>Estimated value</th></tr></thead><tbody>${
+        Array.from({ length: years }, (_, k) => {
+          const months = (k + 1) * 12;
+          const value = sipValue(amount, rate, months);
+          return `<tr><td class="mono">${k + 1}</td><td class="mono">${money(amount * months)}</td>
+            <td class="mono" style="color:var(--success);">${money(value - amount * months)}</td>
+            <td class="mono"><strong>${money(value)}</strong></td></tr>`;
+        }).join("")
+      }</tbody></table>`;
+    }
+
+    renderSip();
+</script>
