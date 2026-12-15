@@ -284,6 +284,7 @@
       if (/invalid login credentials/i.test(m)) return "That email and password don't match. Check them and try again, or reset your password.";
       if (/email not confirmed/i.test(m)) return "Please confirm your email first. We sent you a link when you signed up.";
       if (/already registered|already been registered/i.test(m)) return "An account with this email already exists. Try logging in instead.";
+      if (/email rate limit/i.test(m)) return "We can't send more emails right now. Please continue with Google, or try again in about an hour.";
       if (/rate limit|too many/i.test(m)) return "Too many attempts. Please wait a minute and try again.";
       if (/password should be at least|weak/i.test(m)) return "Choose a stronger password (at least 8 characters).";
       if (/same password|different from the old/i.test(m)) return "Your new password must be different from the old one.";
