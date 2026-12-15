@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="midnight">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Module — ClearTrade</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,800&family=IBM+Plex+Mono:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&family=Space+Mono:wght@400;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <script>
+    // Apply the saved theme before first paint, and hide the page until login is confirmed.
+    (function () {
+      var t = localStorage.getItem("cleartrade_theme");
+      if (t === "dark") t = "midnight";
+      if (t === "light") t = "glacier";
+      document.documentElement.setAttribute("data-theme", t || "midnight");
+      document.documentElement.classList.add("auth-pending");
+    })();
+  </script>
+  <style>
+    /*__THEMES__*/
+
+    /* Same design tokens as the rest of ClearTrade. */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { color-scheme: var(--scheme); }
+    html.auth-pending body { visibility: hidden; }
+    body {
+      min-height: 100vh; display: flex; flex-direction: column;
+      font-family: var(--font-body); color: var(--text); line-height: 1.6; -webkit-font-smoothing: antialiased;
+      background-color: var(--bg); background-image: var(--bg-image); background-size: var(--bg-size, auto); background-attachment: fixed;
+    }
+    body::after { content: ""; position: fixed; inset: 0; background: var(--overlay); pointer-events: none; z-index: 90; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    button { font-family: inherit; cursor: pointer; }
+    ::selection { background: var(--accent); color: var(--on-accent); }
+    .mono { font-family: var(--font-mono); }
+
+    .top { position: sticky; top: 0; z-index: 50; border-bottom: var(--bw) solid var(--border); background: var(--deck-bg); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+    .top .row { max-width: 1180px; margin: 0 auto; padding: 0 28px; height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); text-transform: var(--display-case); font-size: 1.45rem; }
+    .brand-mark { width: 40px; height: 40px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); border-radius: var(--radius-sm); border: var(--bw) solid var(--accent); box-shadow: var(--btn-shadow), var(--glow); font-weight: 800; font-size: 1.05rem; letter-spacing: -0.04em; }
+    .top-right { display: flex; align-items: center; gap: 10px; }
+    .btn { border: var(--bw) solid var(--border-strong); background: var(--surface-alt); color: var(--text); padding: 9px 15px; border-radius: var(--radius-sm); font-size: 0.84rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform 120ms, background 160ms, border-color 160ms; box-shadow: var(--btn-shadow); text-transform: var(--display-case); text-decoration: none; }
+    .btn:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--accent); transform: translate(-1px, -1px); }
+    .btn:active:not(:disabled) { transform: translate(1px, 1px); box-shadow: none; }
+    .btn:disabled { opacity: 0.6; cursor: default; }
+    .btn:focus-visible, select:focus-visible, input:focus-visible, .opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: var(--btn-shadow), var(--glow); }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+    select.theme-select { background: var(--surface-alt); color: var(--text); border: var(--bw) solid var(--border-strong); border-radius: var(--radius-sm); padding: 8px 10px; font-family: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; max-width: 150px; }
+    select.theme-select option { background: var(--surface); color: var(--text); }
+
+    .page { flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; padding: 32px 28px 80px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 40px; align-items: start; }
+    .side { position: sticky; top: 92px; display: grid; gap: 14px; }
+    .side-card { background: var(--surface); border: var(--bw) solid var(--border); border-radius: var(--radius); padding: 18px; box-shadow: var(--card-shadow); }
+    .kicker { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); font-weight: 600; display: inline-flex; align-items: center; gap: 10px; }
+    .kicker::before { content: ""; width: 24px; height: 2px; background: var(--accent); box-shadow: var(--glow); }
+    .toc { list-style: none; margin: 12px 0 0; display: grid; gap: 4px; }
+    .toc a { display: block; padding: 7px 10px; border-radius: var(--radius-sm); color: var(--text-secondary); text-decoration: none; font-size: 0.88rem; font-weight: 600; border: var(--bw) solid transparent; }
+    .toc a:hover { background: var(--surface-hover); color: var(--text); }
+    .meter { height: 7px; border-radius: 99px; background: var(--border); overflow: hidden; margin-top: 10px; }
+    .meter div { height: 100%; background: var(--success); transition: width 240ms; }
+    .small { font-size: 0.8rem; color: var(--muted); }
+    .side .btn { width: 100%; }
+    .pn { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    h1 { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); text-transform: var(--display-case); font-size: clamp(2rem, 4.2vw, 3rem); line-height: 1.1; margin: 14px 0 10px; }
+    .focus { color: var(--muted); font-size: 1rem; margin-bottom: 14px; }
+    .intro { color: var(--text-secondary); font-size: 1.1rem; max-width: 720px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+    .chip { font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; padding: 5px 11px; border-radius: 99px; border: var(--bw) solid var(--border-strong); background: var(--surface-alt); color: var(--text-secondary); }
+    .chip.ok { color: var(--success); background: var(--success-soft); border-color: var(--success-border); }
+
+    .block { background: var(--surface); border: var(--bw) solid var(--border); border-radius: var(--radius); padding: 28px; margin-top: 24px; box-shadow: var(--card-shadow); scroll-margin-top: 90px; }
+    .block h2 { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); text-transform: var(--display-case); font-size: 1.5rem; margin-bottom: 4px; }
+    .block h2 + .small { margin-bottom: 18px; display: block; }
+    .block h3 { font-size: 1.05rem; margin: 22px 0 8px; }
+    .block p { color: var(--text-secondary); margin-bottom: 10px; max-width: 720px; }
+    .block ul.points { list-style: none; margin: 12px 0 4px; display: grid; gap: 8px; max-width: 720px; }
+    .block ul.points li { position: relative; padding: 9px 12px 9px 34px; background: var(--surface-alt); border: var(--bw) solid var(--border); border-radius: var(--radius-sm); font-size: 0.92rem; color: var(--text); }
+    .block ul.points li::before { content: ""; position: absolute; left: 13px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 2px; background: var(--accent); box-shadow: var(--glow); }
+    ol.steps { margin: 6px 0 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 10px; max-width: 720px; }
+    ol.steps li { counter-increment: s; position: relative; padding: 12px 14px 12px 52px; border: var(--bw) solid var(--border); border-radius: var(--radius-sm); background: var(--surface-alt); color: var(--text); font-size: 0.95rem; }
+    ol.steps li::before { content: counter(s); position: absolute; left: 12px; top: 10px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-family: var(--font-mono); font-weight: 700; font-size: 0.8rem; }
+    .callout { margin-top: 18px; padding: 14px 16px; border-radius: var(--radius-sm); border: var(--bw) solid var(--accent-border); background: var(--accent-soft); color: var(--text); max-width: 720px; }
+    .callout.warn { border-color: var(--warn-border); background: var(--warn-soft); }
+    .callout b { display: block; font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 4px; color: var(--accent); }
+    .callout.warn b { color: var(--warn); }
+
+    /* Visual explanation */
+    .viz-wrap { border: var(--bw) solid var(--border-strong); border-radius: var(--radius); background: var(--chart-bg); padding: 18px; }
+    .ctls { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px 22px; margin-bottom: 14px; }
+    .ctl { display: block; }
+    .ctl > span { display: flex; justify-content: space-between; gap: 8px; font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 4px; }
+    .ctl b { font-family: var(--font-mono); color: var(--accent); }
+    .ctl input[type=range] { width: 100%; accent-color: var(--accent); }
+    .ctl select { width: 100%; background: var(--surface-alt); color: var(--text); border: var(--bw) solid var(--border-strong); border-radius: var(--radius-sm); padding: 8px 10px; font-family: inherit; font-size: 0.86rem; }
+    .ctls:empty { display: none; }
+    .viz svg { width: 100%; height: auto; display: block; }
+    .viz text { fill: var(--chart-text); font-family: var(--font-mono); font-size: 12px; }
+    .viz text.b { fill: var(--text); font-weight: 700; }
+    .viz text.s { font-size: 11px; }
+    .readout { margin-top: 12px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface-alt); border: var(--bw) solid var(--border); color: var(--text); font-size: 0.93rem; }
+    .readout b { font-family: var(--font-mono); }
+    .caption { margin-top: 10px; font-size: 0.86rem; color: var(--muted); }
+    .flags { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 12px; }
+    .flags div { padding: 10px 12px; border-radius: var(--radius-sm); border: var(--bw) solid var(--danger-border); background: var(--danger-soft); color: var(--text); font-size: 0.86rem; }
+    .flags div b { display: block; color: var(--danger); font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 2px; }
+    table.plain { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    table.plain th, table.plain td { text-align: left; padding: 8px 10px; border-bottom: var(--bw) solid var(--border); vertical-align: top; }
+    table.plain th { font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); width: 34%; }
+    .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+    .two h4 { font-size: 0.92rem; margin-bottom: 8px; color: var(--accent); }
+
+    /* Test */
+    .q { padding: 16px; border: var(--bw) solid var(--border); border-radius: var(--radius-sm); background: var(--surface-alt); margin-top: 14px; }
+    .q-head { display: flex; gap: 10px; align-items: baseline; font-weight: 600; color: var(--text); }
+    .q-num { font-family: var(--font-mono); color: var(--accent); }
+    .opt { display: block; width: 100%; text-align: left; margin-top: 8px; padding: 10px 13px; border-radius: var(--radius-sm); border: var(--bw) solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 0.92rem; font-weight: 500; transition: border-color 140ms, background 140ms; }
+    .opt:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
+    .opt:disabled { cursor: default; }
+    .opt.right { background: var(--success-soft); border-color: var(--success); color: var(--success); }
+    .opt.wrong { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
+    .note { margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-sm); font-size: 0.88rem; border: var(--bw) solid; }
+    .note.hint { background: var(--accent-soft); border-color: var(--accent-border); color: var(--text); }
+    .note.good { background: var(--success-soft); border-color: var(--success-border); color: var(--text); }
+    .banner { margin-top: 16px; padding: 14px 16px; border-radius: var(--radius-sm); background: var(--success-soft); border: var(--bw) solid var(--success-border); color: var(--text); }
+    .foot-nav { display: flex; justify-content: space-between; gap: 12px; margin-top: 28px; flex-wrap: wrap; }
+    .toast { position: fixed; bottom: 22px; right: 22px; z-index: 95; background: var(--text); color: var(--bg); padding: 12px 18px; border-radius: var(--radius-sm); font-size: 0.86rem; font-weight: 600; display: none; max-width: 380px; }
+    .loading { padding: 80px 0; text-align: center; color: var(--muted); }
+
+    @media (max-width: 900px) {
+      .page { grid-template-columns: 1fr; gap: 20px; padding-top: 20px; }
+      .side { position: static; }
+      .block { padding: 20px 16px; }
+    }
+    @media (max-width: 520px) {
+      .top .row { padding: 0 14px; }
+      .hide-xs { display: none; }
+      select.theme-select { max-width: 104px; }
+    }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="row">
+      <a class="brand" href="/" title="ClearTrade home"><span class="brand-mark">CT</span><span class="hide-xs">ClearTrade</span></a>
+      <div class="top-right">
+        <select id="theme-select" class="theme-select" aria-label="Choose a theme" title="Theme"></select>
+        <a class="btn" href="/app?view=modules">All modules</a>
+        <a class="btn btn-primary hide-xs" href="/app">Trading desk</a>
+      </div>
+    </div>
+  </header>
+
+  <div id="root" class="page"><div class="loading" style="grid-column: 1 / -1;">Loading your module…</div></div>
+  <div id="toast" class="toast"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/auth.js"></script>
+  <script>
+    /* ===================================================================
+     * Page: lesson text and quiz questions come from the server; the visuals are drawn here.
+     * =================================================================*/
+    const MODULE_ID = decodeURIComponent(location.pathname.split("/").filter(Boolean).pop() || "");
+    let state = null, lesson = null, mod = null;
+    const wrongPicks = {};          // question index -> option indexes picked wrongly this visit
+    const hintFor = {};             // question index -> hint text
+
+    const esc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg; el.style.display = "block";
+      clearTimeout(window._t); window._t = setTimeout(() => { el.style.display = "none"; }, 3200);
+    }
+
+    /* ---------- themes (same list as the rest of the site) ---------- */
+    const THEMES = [["midnight","Midnight Ledger"],["glacier","Glacier"],["paper","Paper & Ink"],["terminal","Amber Terminal"],["neon","Neon Tokyo"],["blueprint","Blueprint"],["pop","Pop Brutalist"],["forest","Matcha Forest"],["sunset","Dusk Boulevard"]];
+    const themeSel = document.getElementById("theme-select");
+    themeSel.innerHTML = THEMES.map(([id, n]) => `<option value="${id}">${n}</option>`).join("");
+    themeSel.value = document.documentElement.getAttribute("data-theme");
+    themeSel.addEventListener("change", () => {
+      document.documentElement.setAttribute("data-theme", themeSel.value);
+      localStorage.setItem("cleartrade_theme", themeSel.value);
+    });
+
+    /* ===================================================================
+     * Drawing helpers
+     * =================================================================*/
+    function rng(seed) {                      // small seeded random generator: same seed, same chart
+      let a = seed >>> 0;
+      return function () {
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function gauss(r) { let u = 0; while (u === 0) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); }
+    const lin = (d0, d1, r0, r1) => v => r0 + ((v - d0) / (d1 - d0 || 1)) * (r1 - r0);
+    const n1 = v => Number(v).toFixed(1), n2 = v => Number(v).toFixed(2);
+    const usd = v => (v < 0 ? "−" : "") + "$" + Math.abs(Math.round(v)).toLocaleString("en-US");
+    const usd2 = v => (v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const pct = v => Number(v).toFixed(v >= 10 || v <= -10 ? 0 : 1) + "%";
+    const svg = (w, h, inner, label) => `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label || "Diagram")}">${inner}</svg>`;
+    const line = (x1, y1, x2, y2, color, width = 1, dash = "") => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" style="stroke:${color}" stroke-width="${width}" ${dash ? `stroke-dasharray="${dash}"` : ""}/>`;
+    const text = (x, y, s, cls = "", anchor = "start", extra = "") => `<text x="${x}" y="${y}" class="${cls}" text-anchor="${anchor}" ${extra}>${esc(s)}</text>`;
+    const path = (pts, color, width = 2, extra = "") => `<path d="${pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ")}" fill="none" style="stroke:${color}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round" ${extra}/>`;
+    const rect = (x, y, w, h, fill, extra = "") => `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(0, w).toFixed(1)}" height="${Math.max(0, h).toFixed(1)}" style="fill:${fill}" ${extra}/>`;
+    const GRID = "var(--chart-grid)", UP = "var(--up)", DOWN = "var(--down)", ACC = "var(--accent)", MUT = "var(--muted)", ENTRY = "var(--entry)";
+
+    /* A widget draws sliders/choices and re-draws its picture when they change. */
+    function widget(root, controls, draw, label) {
+      root.innerHTML = `
+        <div class="ctls">${controls.map(c => c.type === "choice"
+          ? `<label class="ctl"><span>${esc(c.label)}</span><select data-k="${c.k}">${c.options.map(([v, t]) => `<option value="${v}" ${String(v) === String(c.val) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`
+          : `<label class="ctl"><span>${esc(c.label)} <b data-out="${c.k}"></b></span><input type="range" data-k="${c.k}" min="${c.min}" max="${c.max}" step="${c.step}" value="${c.val}" /></label>`).join("")}</div>
+        <div class="viz"></div><div class="readout"></div>`;
+      const viz = root.querySelector(".viz"), out = root.querySelector(".readout");
+      const read = () => Object.fromEntries(controls.map(c => {
+        const el = root.querySelector(`[data-k="${c.k}"]`);
+        return [c.k, c.type === "choice" ? el.value : parseFloat(el.value)];
+      }));
+      const update = () => {
+        const v = read();
+        controls.forEach(c => { const o = root.querySelector(`[data-out="${c.k}"]`); if (o) o.textContent = c.fmt ? c.fmt(v[c.k]) : v[c.k]; });
+        const r = draw(v);
+        viz.innerHTML = r.view;
+        out.innerHTML = r.text;
+        viz.querySelectorAll("svg").forEach(s => s.setAttribute("aria-label", label || "Diagram"));
+      };
+      root.querySelectorAll("input,select").forEach(i => i.addEventListener("input", update));
+      update();
+    }
+
+    function yGrid(W, L, R, ticks, y, fmt) {
+      return ticks.map(t => line(L, y(t), W - R, y(t), GRID) + text(L - 6, y(t) + 4, fmt(t), "s", "end")).join("");
+    }
+    function sipValue(monthly, rate, months) {
+      const i = rate / 1200;
+      return i === 0 ? monthly * months : monthly * ((Math.pow(1 + i, months) - 1) / i) * (1 + i);
+    }
+    function maxDrawdown(series) {
+      let peak = series[0], worst = 0;
+      for (const v of series) { peak = Math.max(peak, v); worst = Math.min(worst, v / peak - 1); }
+      return -worst * 100;
+    }
+
+    /* ===================================================================
+     * The visuals. Each one is keyed by lesson.visual.type
+     * =================================================================*/
+    const VISUALS = {
+
+      spread: root => widget(root, [
+        { k: "spread", label: "Spread", min: 0.01, max: 1, step: 0.01, val: 0.10, fmt: v => "$" + v.toFixed(2) },
+        { k: "shares", label: "Shares", min: 10, max: 1000, step: 10, val: 100 },
+      ], v => {
+        const ask = 100, bid = 100 - v.spread, cost = v.spread * v.shares;
+        const gap = 14 + v.spread * 120, total = 52 + gap + 52, y0 = (320 - total) / 2;
+        const view = svg(640, 320,
+          rect(150, y0, 340, 52, "var(--danger-soft)", `stroke="var(--danger)" rx="6"`) +
+          text(320, y0 + 22, "ASK " + usd2(ask), "b", "middle") + text(320, y0 + 40, "you BUY here", "s", "middle") +
+          rect(150, y0 + 52 + gap, 340, 52, "var(--success-soft)", `stroke="var(--success)" rx="6"`) +
+          text(320, y0 + 52 + gap + 22, "BID " + usd2(bid), "b", "middle") + text(320, y0 + 52 + gap + 40, "you SELL here", "s", "middle") +
+          line(520, y0 + 52, 520, y0 + 52 + gap, ACC, 2) + line(512, y0 + 52, 528, y0 + 52, ACC, 2) + line(512, y0 + 52 + gap, 528, y0 + 52 + gap, ACC, 2) +
+          text(536, y0 + 56 + gap / 2, "spread " + usd2(v.spread), "b", "start", `style="fill:var(--accent)"`));
+        return { view, text: `Buy <b>${v.shares}</b> shares at ${usd2(ask)} = <b>${usd2(ask * v.shares)}</b>. Sell them straight back at ${usd2(bid)} = <b>${usd2(bid * v.shares)}</b>. The spread cost you <b>${usd2(cost)}</b> (${n2(v.spread)}% of the price) and the market did not move.` };
+      }),
+
+      streak: root => widget(root, [
+        { k: "risk", label: "Risk per trade", min: 0.5, max: 20, step: 0.5, val: 2, fmt: v => v + "%" },
+        { k: "n", label: "Losses in a row", min: 1, max: 20, step: 1, val: 8 },
+      ], v => {
+        const W = 640, H = 280, L = 52, R = 18, T = 14, B = 34;
+        const x = lin(0, v.n, L, W - R), y = lin(0, 100, H - B, T);
+        const series = r => Array.from({ length: v.n + 1 }, (_, i) => 100 * Math.pow(1 - r / 100, i));
+        const a = series(v.risk), b = series(1);
+        let g = yGrid(W, L, R, [0, 25, 50, 75, 100], y, t => t + "%");
+        g += text(L, H - 10, "0 losses", "s") + text(W - R, H - 10, v.n + " losses", "s", "end");
+        g += path(b.map((p, i) => [x(i), y(p)]), MUT, 2, `stroke-dasharray="5 4"`);
+        g += path(a.map((p, i) => [x(i), y(p)]), DOWN, 3);
+        g += a.map((p, i) => `<circle cx="${x(i)}" cy="${y(p)}" r="3.5" style="fill:var(--down)"/>`).join("");
+        const rem = a[v.n], need = (100 / rem - 1) * 100;
+        return { view: svg(W, H, g), text: `Risking <b>${v.risk}%</b> a trade, after <b>${v.n}</b> losses in a row you keep <b>${n1(rem)}%</b> of your account. To get back to even you would need a gain of <b>${need < 1000 ? n1(need) : "over 1,000"}%</b>. At 1% you would still have <b>${n1(b[v.n])}%</b>.` };
+      }),
+
+      sizer: root => widget(root, [
+        { k: "acct", label: "Account", min: 1000, max: 200000, step: 1000, val: 25000, fmt: usd },
+        { k: "risk", label: "Risk per trade", min: 0.25, max: 5, step: 0.25, val: 1, fmt: v => v + "%" },
+        { k: "entry", label: "Entry price", min: 10, max: 200, step: 1, val: 40, fmt: v => "$" + v },
+        { k: "d", label: "Stop distance", min: 0.5, max: 20, step: 0.5, val: 4, fmt: v => "$" + v },
+      ], v => {
+        const money = v.acct * v.risk / 100;
+        let shares = Math.floor(money / v.d), limited = false;
+        if (shares * v.entry > v.acct) { shares = Math.floor(v.acct / v.entry); limited = true; }
+        const cost = shares * v.entry, lost = shares * v.d, stop = v.entry - v.d;
+        const y = lin(v.entry + v.d * 0.6, stop - v.d * 0.6, 24, 256);
+        const view = svg(640, 280,
+          rect(210, y(v.entry), 220, y(stop) - y(v.entry), "var(--danger-soft)", `stroke="var(--danger)"`) +
+          line(150, y(v.entry), 500, y(v.entry), ENTRY, 2, "6 4") + line(150, y(stop), 500, y(stop), DOWN, 2) +
+          text(144, y(v.entry) + 4, "Entry " + usd2(v.entry), "b", "end") + text(144, y(stop) + 4, "Stop " + usd2(stop), "b", "end") +
+          text(320, (y(v.entry) + y(stop)) / 2 - 4, "risk " + usd2(v.d) + " per share", "b", "middle") +
+          text(320, (y(v.entry) + y(stop)) / 2 + 16, "× " + shares + " shares = " + usd2(lost), "b", "middle", `style="fill:var(--danger)"`));
+        return { view, text: `Money you accept losing: ${usd(v.acct)} × ${v.risk}% = <b>${usd2(money)}</b>. Each share risks <b>${usd2(v.d)}</b>, so you buy <b>${shares}</b> shares (cost ${usd(cost)}). If the stop is hit you lose about <b>${usd2(lost)}</b>.${limited ? " This is limited by how much money you have." : ""}` };
+      }),
+
+      coin: root => {
+        const SETS = [11, 23, 37, 51];
+        const colors = [ACC, UP, DOWN, ENTRY, MUT];
+        widget(root, [
+          { k: "win", label: "Win rate", min: 20, max: 80, step: 1, val: 45, fmt: v => v + "%" },
+          { k: "r", label: "Reward for each 1 risked", min: 0.5, max: 4, step: 0.5, val: 2, fmt: v => v + "R" },
+          { k: "n", label: "Number of trades", min: 20, max: 200, step: 10, val: 60 },
+          { k: "set", type: "choice", label: "Luck", options: [["0", "Luck set 1"], ["1", "Luck set 2"], ["2", "Luck set 3"], ["3", "Luck set 4"]], val: "0" },
+        ], v => {
+          const p = v.win / 100, exp = p * v.r - (1 - p);
+          const runs = [0, 1, 2, 3, 4].map(i => {
+            const r = rng(SETS[+v.set] * 100 + i * 7 + 1); let e = 0; const pts = [0];
+            for (let t = 0; t < v.n; t++) { e += r() < p ? v.r : -1; pts.push(e); }
+            return pts;
+          });
+          const all = runs.flat(), lo = Math.min(0, ...all), hi = Math.max(0, ...all);
+          const W = 640, H = 290, L = 52, R = 18, T = 14, B = 30;
+          const x = lin(0, v.n, L, W - R), y = lin(lo - 1, hi + 1, H - B, T);
+          const step = Math.max(1, Math.round((hi - lo) / 4));
+          let g = "";
+          for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) g += line(L, y(t), W - R, y(t), t === 0 ? MUT : GRID, t === 0 ? 1.5 : 1) + text(L - 6, y(t) + 4, t + "R", "s", "end");
+          runs.forEach((pts, i) => { g += path(pts.map((q, j) => [x(j), y(q)]), colors[i], 2); });
+          g += text(L, H - 8, "trade 0", "s") + text(W - R, H - 8, "trade " + v.n, "s", "end");
+          const finals = runs.map(r => r[r.length - 1]);
+          return { view: svg(W, H, g), text: `Expectancy: ${n2(p)} × ${v.r}R − ${n2(1 - p)} × 1R = <b>${exp >= 0 ? "+" : ""}${n2(exp)}R per trade</b> (R = the amount you risk). ${exp > 0 ? "That is a real edge," : "This method loses on average,"} yet after ${v.n} trades the five runs end anywhere from <b>${Math.min(...finals)}R</b> to <b>${Math.max(...finals)}R</b>. Press a different luck set to see how much chance matters.` };
+        });
+      },
+
+      ladder: root => widget(root, [
+        { k: "type", type: "choice", label: "Order type", options: [["market", "Market order"], ["limit", "Buy limit at $98"], ["stop", "Stop-loss at $98 (sell)"]], val: "stop" },
+        { k: "gap", type: "choice", label: "What the price does", options: [["no", "Drifts normally"], ["yes", "Gaps down to $94 overnight"]], val: "yes" },
+      ], v => {
+        const W = 640, H = 330, y = lin(108, 92, 20, 310);
+        let g = "";
+        for (let p = 92; p <= 108; p += 2) g += line(120, y(p), 560, y(p), GRID) + text(112, y(p) + 4, "$" + p, "s", "end");
+        g += line(120, y(100), 560, y(100), ACC, 2, "6 4") + text(126, y(100) - 8, "price now $100", "s", "start", `style="fill:var(--accent)"`);
+        const gap = v.gap === "yes";
+        let msg = "";
+        if (gap) g += line(340, y(100), 340, y(94) - 6, DOWN, 3) + `<path d="M334 ${y(94) - 12} L340 ${y(94)} L346 ${y(94) - 12} Z" style="fill:var(--down)"/>` + text(352, y(97) + 4, "gap down to $94", "b", "start", `style="fill:var(--down)"`);
+        if (v.type === "market") {
+          g += rect(200, y(100) - 14, 130, 28, "var(--accent-soft)", `stroke="var(--accent)" rx="6"`) + text(265, y(100) + 5, "fills right now", "b", "middle");
+          msg = gap ? "A market order is sent straight away, so it fills at the best price available at that moment. It does not sit and wait through the gap." : "A market order fills immediately at about <b>$100</b>. You get the trade, but not a promised price.";
+        } else if (v.type === "limit") {
+          g += line(120, y(98), 560, y(98), UP, 3) + text(200, y(98) - 8, "your buy limit $98", "b", "start", `style="fill:var(--success)"`);
+          if (gap) g += `<circle cx="340" cy="${y(94)}" r="7" style="fill:var(--success)"/>` + text(352, y(94) + 20, "filled at $94 (better than your limit)", "b", "start", `style="fill:var(--success)"`);
+          msg = gap ? "A buy limit fills at your price <b>or better</b>. The price opened at $94, so you pay <b>$94</b>, which is $4 less than your limit." : "Nothing happens yet. The order waits until the price falls to <b>$98</b>. If it never does, you never buy. A limit controls the price, not whether you trade.";
+        } else {
+          g += line(120, y(98), 560, y(98), DOWN, 3) + text(200, y(98) - 8, "your stop $98", "b", "start", `style="fill:var(--down)"`);
+          if (gap) g += `<circle cx="340" cy="${y(94)}" r="7" style="fill:var(--down)"/>` + text(352, y(94) + 20, "sold near $94, not $98", "b", "start", `style="fill:var(--down)"`);
+          msg = gap ? "The price jumped past your stop without trading at $98. The stop wakes up and becomes a market sell, so you sell near <b>$94</b>: about <b>$4 per share worse</b> than your plan." : "Nothing happens yet. If the price falls to <b>$98</b> the stop wakes up and sells at the next available price, which is usually close to $98.";
+        }
+        return { view: svg(W, H, g), text: msg };
+      }),
+
+      rrbar: root => widget(root, [
+        { k: "s", label: "Stop distance (risk)", min: 0.5, max: 10, step: 0.5, val: 2, fmt: v => "$" + v },
+        { k: "t", label: "Target distance (reward)", min: 1, max: 30, step: 0.5, val: 6, fmt: v => "$" + v },
+      ], v => {
+        const E = 100, y = lin(E + v.t * 1.15, E - v.s * 1.4, 20, 270);
+        const ratio = v.t / v.s, need = 100 * v.s / (v.s + v.t);
+        const view = svg(640, 290,
+          rect(220, y(E + v.t), 200, y(E) - y(E + v.t), "var(--success-soft)", `stroke="var(--success)"`) +
+          rect(220, y(E), 200, y(E - v.s) - y(E), "var(--danger-soft)", `stroke="var(--danger)"`) +
+          line(180, y(E), 460, y(E), ENTRY, 2, "6 4") +
+          text(174, y(E + v.t) + 4, "Target " + usd2(E + v.t), "b", "end") + text(174, y(E) + 4, "Entry " + usd2(E), "b", "end") + text(174, y(E - v.s) + 4, "Stop " + usd2(E - v.s), "b", "end") +
+          text(320, (y(E + v.t) + y(E)) / 2 + 4, "reward " + usd2(v.t), "b", "middle", `style="fill:var(--success)"`) +
+          text(320, (y(E) + y(E - v.s)) / 2 + 4, "risk " + usd2(v.s), "b", "middle", `style="fill:var(--danger)"`));
+        return { view, text: `Reward-to-risk is <b>${n2(ratio)} : 1</b>. To break even (before costs) you only need to win <b>${n1(need)}%</b> of your trades: ${n1(need)}% of the time you make ${usd2(v.t)} and the rest of the time you lose ${usd2(v.s)}.` };
+      }),
+
+      cycle: root => widget(root, [], () => {
+        const box = (x, y, w, h, title, sub, color) => rect(x, y, w, h, "var(--surface-alt)", `stroke="${color}" stroke-width="2" rx="10"`) + text(x + w / 2, y + h / 2 - 2, title, "b", "middle") + text(x + w / 2, y + h / 2 + 16, sub, "s", "middle");
+        const arrow = (d) => `<path d="${d}" fill="none" style="stroke:var(--down)" stroke-width="2.5" marker-end="url(#ah)"/>`;
+        const view = svg(640, 330,
+          `<defs><marker id="ah" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" style="fill:var(--down)"/></marker><marker id="ag" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" style="fill:var(--success)"/></marker></defs>` +
+          box(40, 30, 220, 64, "1. A loss", "it stings", "var(--down)") + box(380, 30, 220, 64, "2. The urge", "'I must win it back'", "var(--down)") +
+          box(380, 236, 220, 64, "3. A bigger, faster trade", "plan ignored", "var(--down)") + box(40, 236, 220, 64, "4. A bigger loss", "the cycle repeats", "var(--down)") +
+          arrow("M262 62 L376 62") + arrow("M490 96 L490 232") + arrow("M378 268 L264 268") + arrow("M150 232 L150 98") +
+          rect(232, 128, 176, 76, "var(--success-soft)", `stroke="var(--success)" stroke-width="2" rx="10"`) +
+          text(320, 156, "PAUSE", "b", "middle", `style="fill:var(--success)"`) + text(320, 175, "step away, write it", "s", "middle") + text(320, 191, "down, follow the plan", "s", "middle") +
+          `<path d="M410 166 L478 166" fill="none" style="stroke:var(--success)" stroke-width="2.5" stroke-dasharray="5 4" marker-end="url(#ag)"/>`);
+        return { view, text: "Every arrow in the loop is automatic. The <b>pause</b> in the middle is the only step you choose. A written rule, such as 'two losses and I stop for the day', makes it easy to take." };
+      }),
+
+      plan: root => widget(root, [], () => ({
+        view: `<div class="two">
+          <div><h4>A one-page trading plan</h4><table class="plain">
+            <tr><th>Trade</th><td>Large, well-known shares and ETFs only</td></tr>
+            <tr><th>Enter when</th><td>Price is above its 50-day average and bounces off a level with rising volume</td></tr>
+            <tr><th>Stop</th><td>Just below the level that failed. Set when I place the order and never moved lower</td></tr>
+            <tr><th>Target</th><td>At least 2 times my risk</td></tr>
+            <tr><th>Risk</th><td>1% of my account per trade, 2% per day</td></tr>
+            <tr><th>Stop for the day</th><td>After two losses or a 2% loss</td></tr></table></div>
+          <div><h4>A journal entry</h4><table class="plain">
+            <tr><th>Trade</th><td>ABC, bought at $40, stop $38, target $46</td></tr>
+            <tr><th>Reason</th><td>Bounce from support on rising volume</td></tr>
+            <tr><th>Followed plan?</th><td>No: I moved my stop lower once</td></tr>
+            <tr><th>Result</th><td>−$80</td></tr>
+            <tr><th>I felt</th><td>I did not want to take the loss</td></tr>
+            <tr><th>Lesson</th><td>Set the stop and leave it alone</td></tr></table></div></div>`,
+        text: "Short enough to read in ten seconds before a trade. Copy it, change the rules to suit you, and review your journal every week.",
+      })),
+
+      candle: root => widget(root, [
+        { k: "o", label: "Open", min: 5, max: 95, step: 1, val: 40 },
+        { k: "h", label: "High", min: 5, max: 95, step: 1, val: 75 },
+        { k: "l", label: "Low", min: 5, max: 95, step: 1, val: 20 },
+        { k: "c", label: "Close", min: 5, max: 95, step: 1, val: 65 },
+      ], v => {
+        const hi = Math.max(v.h, v.o, v.c), lo = Math.min(v.l, v.o, v.c), up = v.c >= v.o;
+        const y = lin(100, 0, 16, 284), col = up ? UP : DOWN, cx = 260;
+        const top = Math.max(v.o, v.c), bot = Math.min(v.o, v.c);
+        let g = [0, 25, 50, 75, 100].map(t => line(60, y(t), 560, y(t), GRID) + text(54, y(t) + 4, t, "s", "end")).join("");
+        g += line(cx, y(hi), cx, y(lo), col, 3) + rect(cx - 36, y(top), 72, Math.max(3, y(bot) - y(top)), col);
+        const lab = (val, name, dy = 0) => line(cx + 44, y(val), 420, y(val) + dy, MUT, 1, "3 3") + text(428, y(val) + dy + 4, name + " " + val, "b");
+        g += lab(hi, "High") + lab(lo, "Low");
+        g += lab(v.o, "Open", up ? 8 : -8) + lab(v.c, "Close", up ? -8 : 8);
+        const upper = hi - top, lower = bot - lo;
+        return { view: svg(640, 300, g), text: `${up ? "<b>Rising candle</b>: the close is above the open, so buyers won this period." : "<b>Falling candle</b>: the close is below the open, so sellers won this period."} Body: ${top - bot} points. Upper wick: ${upper}. Lower wick: ${lower}. ${lower > (top - bot) * 1.5 ? "A long lower wick means price fell, then recovered." : upper > (top - bot) * 1.5 ? "A long upper wick means price rose, then was pushed back." : ""}` };
+      }),
+
+      trend: root => widget(root, [], () => {
+        const P = [50, 56, 52, 60, 55, 64, 59, 68, 63, 72, 66, 70, 64, 69], V = [3, 6, 3, 7, 3, 8, 3, 8, 3, 9, 4, 5, 8, 4];
+        const W = 640, x = lin(0, P.length - 1, 50, 610), y = lin(46, 76, 205, 16), vy = lin(0, 10, 286, 232);
+        let g = [50, 60, 70].map(t => line(50, y(t), 610, y(t), GRID) + text(44, y(t) + 4, "$" + t, "s", "end")).join("");
+        g += V.map((v, i) => rect(x(i) - 9, vy(v), 18, 286 - vy(v), i === 12 ? "var(--down)" : "var(--accent)", `opacity="0.55"`)).join("");
+        g += text(50, 228, "volume", "s");
+        g += line(x(2), y(52), x(13), y(52 + 1.75 * 11), ENTRY, 2, "6 4");
+        g += path(P.map((p, i) => [x(i), y(p)]), "var(--text)", 2.5);
+        g += P.map((p, i) => `<circle cx="${x(i)}" cy="${y(p)}" r="${[2, 4, 6, 8, 10, 12].includes(i) ? 5 : 3}" style="fill:${[2, 4, 6, 8, 10].includes(i) ? "var(--success)" : i === 12 ? "var(--down)" : i === 9 ? "var(--accent)" : "var(--muted)"}"/>`).join("");
+        g += text(x(9), y(72) - 12, "higher highs", "b", "middle") + text(x(5), y(55) + 20, "higher lows", "b", "middle", `style="fill:var(--success)"`) +
+             text(634, y(64) + 22, "low breaks the line", "b", "end", `style="fill:var(--down)"`) + text(50, 12, "- - -  joins the higher lows", "s", "start", `style="fill:var(--entry)"`);
+        return { view: svg(W, 300, g), text: "Green dots are the <b>higher lows</b>: each dip stopped higher than the last, which is what an uptrend looks like. The dashed line joins them. The red dot is a low <b>below</b> the line, on heavier volume, so the trend is now in question." };
+      }),
+
+      ma: root => {
+        const r = rng(5); let p = 100; const S = [], Vol = [];
+        for (let i = 0; i < 90; i++) { const d = (i < 50 ? 0.3 : -0.4) + (r() - 0.5) * 3; p += d; S.push(p); Vol.push(30 + r() * 40 + Math.abs(d) * 14); }
+        widget(root, [{ k: "n", label: "Moving average period", min: 3, max: 40, step: 1, val: 20 }], v => {
+          const W = 640, lo = Math.min(...S) - 2, hi = Math.max(...S) + 2, x = lin(0, S.length - 1, 46, 620), y = lin(lo, hi, 222, 14), vy = lin(0, 100, 290, 238);
+          const ma = S.map((_, i) => i < v.n - 1 ? null : S.slice(i - v.n + 1, i + 1).reduce((a, b) => a + b, 0) / v.n);
+          let g = [0, 1, 2, 3].map(k => { const t = lo + (hi - lo) * k / 3; return line(46, y(t), 620, y(t), GRID) + text(40, y(t) + 4, Math.round(t), "s", "end"); }).join("");
+          g += Vol.map((v2, i) => rect(x(i) - 2.5, vy(v2), 5, 290 - vy(v2), "var(--accent)", `opacity="0.45"`)).join("") + text(46, 234, "volume", "s");
+          g += path(S.map((q, i) => [x(i), y(q)]), "var(--text)", 2);
+          g += path(ma.map((q, i) => q === null ? null : [x(i), y(q)]).filter(Boolean), ACC, 3);
+          g += text(620, 12, "— price", "s", "end") + text(620, 26, "— average", "s", "end", `style="fill:var(--accent)"`);
+          let peak = S.indexOf(Math.max(...S)), turn = ma.findIndex((q, i) => i > peak && q !== null && ma[i - 1] !== null && q < ma[i - 1]);
+          return { view: svg(W, 300, g), text: `The <b>${v.n}-period</b> average smooths the line, but it only turns down about <b>${turn > 0 ? turn - peak : "a few"}</b> periods after price peaked. A longer period gives a calmer line and a later signal. A shorter one reacts faster but is jumpier.` };
+        });
+      },
+
+      pe: root => widget(root, [
+        { k: "pa", label: "Company A share price", min: 1, max: 100, step: 1, val: 5, fmt: v => "$" + v },
+        { k: "ea", label: "Company A profit per share", min: 0.02, max: 5, step: 0.02, val: 0.10, fmt: v => "$" + v.toFixed(2) },
+        { k: "pb", label: "Company B share price", min: 50, max: 1000, step: 10, val: 500, fmt: v => "$" + v },
+        { k: "eb", label: "Company B profit per share", min: 1, max: 60, step: 1, val: 25, fmt: v => "$" + v },
+      ], v => {
+        const a = v.pa / v.ea, b = v.pb / v.eb, max = Math.max(a, b, 1), x = lin(0, max, 0, 340);
+        const bar = (yy, name, price, eps, pe, color) => text(20, yy + 16, name, "b") + text(20, yy + 34, `price ${usd2(price)}, profit ${usd2(eps)}`, "s") + rect(210, yy, x(pe), 38, color, `rx="5"`) + text(216 + x(pe), yy + 24, "P/E " + n1(pe), "b");
+        const view = svg(640, 130, bar(10, "Company A", v.pa, v.ea, a, "var(--accent)") + bar(70, "Company B", v.pb, v.eb, b, "var(--entry)"));
+        const cheaper = a < b ? "A" : "B";
+        return { view, text: `A: ${usd2(v.pa)} ÷ ${usd2(v.ea)} = <b>P/E ${n1(a)}</b>. B: ${usd2(v.pb)} ÷ ${usd2(v.eb)} = <b>P/E ${n1(b)}</b>. Company <b>${cheaper}</b> costs less for each $1 of profit, whatever its price tag says.` };
+      }),
+
+      compound: root => widget(root, [
+        { k: "m", label: "Monthly investment", min: 100, max: 5000, step: 100, val: 500, fmt: usd },
+        { k: "y", label: "Years", min: 1, max: 40, step: 1, val: 10 },
+        { k: "r", label: "Assumed yearly return", min: 0, max: 15, step: 0.5, val: 8, fmt: v => v + "%" },
+      ], v => {
+        const W = 640, H = 300, L = 62, R = 12, T = 14, B = 30, finalV = sipValue(v.m, v.r, v.y * 12);
+        const y = lin(0, finalV, H - B, T), bw = Math.min(40, (W - L - R) / v.y * 0.7), x = lin(0.5, v.y + 0.5, L, W - R);
+        let g = yGrid(W, L, R, [0, 0.5, 1].map(f => f * finalV), y, usd);
+        for (let k = 1; k <= v.y; k++) {
+          const inv = v.m * 12 * k, val = sipValue(v.m, v.r, k * 12);
+          g += rect(x(k) - bw / 2, y(inv), bw, y(0) - y(inv), "var(--accent)", `opacity="0.45"`) + rect(x(k) - bw / 2, y(val), bw, y(inv) - y(val), "var(--up)");
+          if (v.y <= 20 || k % 5 === 0) g += text(x(k), H - 10, k === 1 ? "yr 1" : k, "s", "middle");
+        }
+        const dep = v.m * 12 * v.y;
+        return { view: svg(W, H, g), text: `You deposit <b>${usd(dep)}</b>. At an <i>assumed</i> ${v.r}% a year it could grow to about <b>${usd(finalV)}</b>, so roughly <b>${usd(finalV - dep)}</b> (${finalV ? Math.round((finalV - dep) / finalV * 100) : 0}% of the total) would be growth. Real returns vary every year and are never guaranteed.` };
+      }),
+
+      diversify: root => widget(root, [
+        { k: "mode", type: "choice", label: "The four stocks are…", options: [["same", "From the same industry (move together)"], ["mixed", "From four different industries"]], val: "same" },
+        { k: "set", type: "choice", label: "Luck", options: [["0", "Luck set 1"], ["1", "Luck set 2"], ["2", "Luck set 3"]], val: "0" },
+      ], v => {
+        const w = v.mode === "same" ? 0.9 : 0.1, base = 300 + 100 * +v.set, n = 120, fr = rng(base);
+        const f = Array.from({ length: n }, () => gauss(fr));
+        const stocks = [0, 1, 2, 3].map(i => { const er = rng(base + i + 1); let e = 100; const s = [e]; for (let t = 0; t < n; t++) { e *= 1 + 0.0004 + 0.014 * (w * f[t] + Math.sqrt(1 - w * w) * gauss(er)); s.push(e); } return s; });
+        const port = stocks[0].map((_, t) => stocks.reduce((a, s) => a + s[t], 0) / 4);
+        const all = stocks.flat().concat(port), lo = Math.min(...all) - 3, hi = Math.max(...all) + 3;
+        const W = 640, H = 290, L = 46, R = 14, T = 12, B = 22, x = lin(0, n, L, W - R), y = lin(lo, hi, H - B, T);
+        let g = [0, 1, 2, 3].map(k => { const t = lo + (hi - lo) * k / 3; return line(L, y(t), W - R, y(t), GRID) + text(L - 6, y(t) + 4, Math.round(t), "s", "end"); }).join("");
+        ["var(--down)", "var(--entry)", "var(--up)", "var(--muted)"].forEach((c, i) => { g += path(stocks[i].map((q, t) => [x(t), y(q)]), c, 1.5, `opacity="0.75"`); });
+        g += path(port.map((q, t) => [x(t), y(q)]), ACC, 4);
+        const dds = stocks.map(maxDrawdown), pdd = maxDrawdown(port);
+        return { view: svg(W, H, g), text: `Thin lines are four stocks, the thick line is their average. The worst fall from a peak for a single stock was <b>${n1(Math.max(...dds))}%</b>; for the average it was <b>${n1(pdd)}%</b>. The average's worst fall was <b>${n1(Math.max(...dds) - pdd)} points smaller</b> than the worst single stock's. Switch the setting above and compare.` };
+      }),
+
+      recovery: root => widget(root, [{ k: "l", label: "Loss", min: 1, max: 90, step: 1, val: 50, fmt: v => v + "%" }], v => {
+        const W = 640, H = 290, L = 56, R = 16, T = 14, B = 32, x = lin(0, 90, L, W - R), y = lin(0, 900, H - B, T), gain = l => 100 * l / (100 - l);
+        let g = yGrid(W, L, R, [0, 300, 600, 900], y, t => t + "%");
+        g += [0, 20, 40, 60, 80].map(t => text(x(t), H - 12, t + "%", "s", "middle")).join("") + text(W - R, H - 2, "loss", "s", "end");
+        g += path(Array.from({ length: 91 }, (_, l) => [x(l), y(gain(l))]), DOWN, 3);
+        [[20, 25], [50, 100], [80, 400]].forEach(([l, gn]) => { g += `<circle cx="${x(l)}" cy="${y(gn)}" r="4" style="fill:var(--muted)"/>` + text(x(l) - 8, y(gn) - 10, `${l}% → ${gn}%`, "s", "end"); });
+        g += `<circle cx="${x(v.l)}" cy="${y(gain(v.l))}" r="8" style="fill:var(--accent)"/>`;
+        return { view: svg(W, H, g), text: `After a <b>${v.l}%</b> loss you need a gain of <b>${n1(gain(v.l))}%</b> to get back to where you started. ${v.l >= 50 ? "The bigger the loss, the more brutal the climb back." : "Small losses are easy to repair. That is why limiting each loss matters so much."}` };
+      }),
+
+      leverage: root => widget(root, [
+        { k: "lev", label: "Leverage", min: 1, max: 10, step: 1, val: 5, fmt: v => v + "x" },
+        { k: "mv", label: "The asset moves", min: -30, max: 30, step: 1, val: -20, fmt: v => (v > 0 ? "+" : "") + v + "%" },
+      ], v => {
+        const mine = Math.max(-100, v.lev * v.mv), W = 640, x = lin(-100, 100, 60, 580), c = x(0);
+        const bar = (yy, name, val, col) => text(60, yy - 8, name, "b") + rect(Math.min(c, x(val)), yy, Math.abs(x(val) - c), 34, col, `rx="4"`) + text(val >= 0 ? x(val) + 8 : x(val) - 8, yy + 22, (val > 0 ? "+" : "") + Math.round(val) + "%", "b", val >= 0 ? "start" : "end");
+        let g = line(c, 30, c, 190, MUT, 1.5) + [-100, -50, 0, 50, 100].map(t => text(x(t), 206, t + "%", "s", "middle")).join("");
+        g += bar(58, "The asset", v.mv, v.mv >= 0 ? "var(--up)" : "var(--down)") + bar(130, "Your own money", mine, mine >= 0 ? "var(--up)" : "var(--down)");
+        return { view: svg(W, 222, g), text: v.lev * v.mv <= -100 ? `A ${Math.abs(v.mv)}% fall at <b>${v.lev}x</b> wipes out <b>all</b> of your own money. The broker would usually close the position before it got this far.` : `At <b>${v.lev}x</b>, a ${v.mv > 0 ? "+" : ""}${v.mv}% move in the asset is a <b>${v.lev * v.mv > 0 ? "+" : ""}${v.lev * v.mv}%</b> move in your own money. Try a fall of 20% at 5x.` };
+      }),
+
+      expectancy: root => widget(root, [
+        { k: "w", label: "Win rate", min: 10, max: 90, step: 1, val: 40, fmt: v => v + "%" },
+        { k: "aw", label: "Average win", min: 50, max: 500, step: 10, val: 300, fmt: usd },
+        { k: "al", label: "Average loss", min: 50, max: 500, step: 10, val: 100, fmt: usd },
+      ], v => {
+        const p = v.w / 100, wins = p * v.aw, losses = (1 - p) * v.al, net = wins - losses, be = 100 * v.al / (v.aw + v.al);
+        const max = Math.max(wins, losses, Math.abs(net), 1), x = lin(-max, max, 90, 540), c = x(0);
+        const bar = (yy, name, val, col) => text(40, yy - 8, name, "b") + rect(Math.min(c, x(val)), yy, Math.abs(x(val) - c), 32, col, `rx="4"`) + text(val >= 0 ? x(val) + 8 : x(val) - 8, yy + 21, usd2(val), "b", val >= 0 ? "start" : "end");
+        const g = line(c, 24, c, 196, MUT, 1.5) + bar(40, `Wins add (${v.w}% × ${usd(v.aw)})`, wins, "var(--up)") + bar(100, `Losses take (${100 - v.w}% × ${usd(v.al)})`, -losses, "var(--down)") + bar(160, "Average per trade", net, net >= 0 ? "var(--accent)" : "var(--danger)");
+        return { view: svg(640, 210, g), text: `Expectancy: ${usd2(wins)} − ${usd2(losses)} = <b>${usd2(net)} per trade</b>. With these wins and losses you need to win at least <b>${n1(be)}%</b> of the time to break even. ${net >= 0 ? "Over 100 trades that is about " + usd(net * 100) + ", before costs." : "This method loses money on average, however often it wins."}` };
+      }),
+
+      flags: root => widget(root, [], () => {
+        const r = rng(21), W = 640, H = 220, L = 20, R = 20, x = lin(0, 60, L, W - R);
+        const real = [0]; for (let i = 1; i <= 60; i++) real.push(real[i - 1] + 1.2 + gauss(r) * 5);
+        const hi = Math.max(60, ...real), lo = Math.min(0, ...real), y = lin(lo, hi, H - 20, 14);
+        const g = line(L, y(0), W - R, y(0), GRID) + path(Array.from({ length: 61 }, (_, i) => [x(i), y(i)]), DOWN, 3) + path(real.map((q, i) => [x(i), y(q)]), ACC, 2.5) +
+          text(L, 16, "Red: 'our members' profits (perfectly smooth)", "b", "start", `style="fill:var(--down)"`) + text(L, 34, "Green: what real trading looks like", "b", "start", `style="fill:var(--accent)"`);
+        return {
+          view: svg(W, H, g) + `<div class="flags"><div><b>Guaranteed</b>Nobody can promise a return</div><div><b>Act now</b>Pressure stops you thinking</div><div><b>Secret tip</b>Private groups and insiders</div><div><b>Pay a person</b>Regulated firms do not ask you to</div></div>`,
+          text: "Real results zig-zag, with losing weeks. A line that only goes up smoothly is a strong hint that the figures are invented.",
+        };
+      }),
+
+      slippage: root => widget(root, [
+        { k: "n", label: "Trades per month", min: 5, max: 60, step: 1, val: 20 },
+        { k: "gp", label: "Average paper profit per trade", min: 0, max: 100, step: 5, val: 30, fmt: usd },
+        { k: "fee", label: "Commission per order", min: 0, max: 5, step: 0.5, val: 1, fmt: v => "$" + v.toFixed(2) },
+        { k: "sl", label: "Slippage per fill", min: 0, max: 0.3, step: 0.01, val: 0.05, fmt: v => v.toFixed(2) + "%" },
+      ], v => {
+        const paper = v.n * v.gp, fees = v.n * 2 * v.fee, slip = v.n * 2 * 2000 * v.sl / 100, real = paper - fees - slip;
+        const max = Math.max(Math.abs(paper), Math.abs(real), 1), x = lin(-max, max, 90, 540), c = x(0);
+        const bar = (yy, name, val) => text(40, yy - 8, name, "b") + rect(Math.min(c, x(val)), yy, Math.abs(x(val) - c), 32, val >= 0 ? "var(--up)" : "var(--down)", `rx="4"`) + text(val >= 0 ? x(val) + 8 : x(val) - 8, yy + 21, usd2(val), "b", val >= 0 ? "start" : "end");
+        const g = line(c, 24, c, 206, MUT, 1.5) + bar(40, "Paper profit (what the simulator shows)", paper) + bar(100, "After commission", paper - fees) + bar(160, "After slippage: closer to real life", real);
+        return { view: svg(640, 220, g), text: `Over ${v.n} trades, commission takes <b>${usd2(fees)}</b> and slippage (positions of $2,000 in and out) takes <b>${usd2(slip)}</b>. Your <b>${usd(paper)}</b> paper profit becomes about <b>${usd(real)}</b>, and that is before fear, which the simulator cannot charge you for.` };
+      }),
+    };
+
+    /* ===================================================================
+     * Page rendering
+     * =================================================================*/
+    function paragraphs(list) { return (list || []).map(t => `<p>${esc(t)}</p>`).join(""); }
+    function bullets(list) { return list && list.length ? `<ul class="points">${list.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""; }
+
+    function render() {
+      const mods = state.modules || [];
+      const idx = mods.findIndex(m => m.id === MODULE_ID);
+      const m = mod, q = m ? m.questions : [];
+      const done = m ? m.answered.length : 0;
+      const prev = idx > 0 ? mods[idx - 1] : null, next = idx >= 0 && idx < mods.length - 1 ? mods[idx + 1] : null;
+      const title = m ? m.title : lesson.title;
+      document.title = title + " — ClearTrade";
+
+      document.getElementById("root").innerHTML = `
+        <aside class="side">
+          <div class="side-card">
+            <span class="kicker">${idx >= 0 ? `Module ${idx + 1} of ${mods.length}` : "Module"}</span>
+            <ul class="toc">
+              <li><a href="#understand">1. Understand it</a></li>
+              <li><a href="#see">2. See it</a></li>
+              <li><a href="#example">3. Worked example</a></li>
+              <li><a href="#test">4. Test yourself</a></li>
+            </ul>
+            ${m ? `<div class="meter" title="Test progress"><div id="side-meter" style="width:${(done / q.length) * 100}%"></div></div>
+            <div class="small" id="side-progress" style="margin-top:6px;">${done} of ${q.length} test questions correct</div>` : ""}
+          </div>
+          ${m ? `<div class="side-card"><button class="btn ${m.completed ? "" : "btn-primary"}" id="complete-btn">${m.completed ? "✓ Completed (click to undo)" : "Mark as completed"}</button></div>` : ""}
+          <div class="side-card pn">
+            ${prev ? `<a class="btn" href="/module/${esc(prev.id)}" title="${esc(prev.title)}">← Previous</a>` : `<span></span>`}
+            ${next ? `<a class="btn" href="/module/${esc(next.id)}" title="${esc(next.title)}">Next →</a>` : `<span></span>`}
+          </div>
+        </aside>
+
+        <main>
+          <section>
+            <span class="kicker">${esc(m ? m.focus : lesson.focus)}</span>
+            <h1>${esc(title)}</h1>
+            <p class="intro">${esc(lesson.intro)}</p>
+            <div class="chips">
+              ${m ? `<span class="chip ${m.quiz_passed ? "ok" : ""}" id="chip-test">${m.quiz_passed ? "Test passed" : "Test: " + done + "/" + q.length}</span><span class="chip ${m.completed ? "ok" : ""}" id="chip-done">${m.completed ? "Completed" : "Not completed"}</span>` : `<span class="chip">Not in your path</span>`}
+              <span class="chip">Visual: ${esc(lesson.visual.title)}</span>
+            </div>
+          </section>
+
+          <section class="block" id="understand">
+            <h2>1. Understand it</h2><span class="small">The ideas, in plain words.</span>
+            ${lesson.sections.map(s => `<h3>${esc(s.title)}</h3>${paragraphs(s.body)}${bullets(s.points)}`).join("")}
+            <div class="callout"><b>Key takeaway</b>${esc(m ? m.key_takeaway : lesson.key_takeaway)}</div>
+            <div class="callout warn"><b>Common mistake</b>${esc(lesson.watch_out)}</div>
+          </section>
+
+          <section class="block" id="see">
+            <h2>2. See it</h2><span class="small">${esc(lesson.visual.title)}. Try the controls.</span>
+            <div class="viz-wrap"><div id="viz-root"></div></div>
+            <p class="caption">${esc(lesson.visual.caption)}</p>
+          </section>
+
+          <section class="block" id="example">
+            <h2>3. Worked example</h2><span class="small">${esc(lesson.example.title)}</span>
+            <ol class="steps">${lesson.example.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>
+          </section>
+
+          <section class="block" id="test">
+            <h2>4. Test yourself</h2>
+            ${m ? `<span class="small">Answer every question correctly to pass. A wrong answer shows a hint, so you can try again.</span>
+              <div id="quiz"></div>` : `<span class="small">This module is not part of your learning path, so your answers would not be saved. Open the Modules tab and choose <b>Update Form</b> to add it.</span>`}
+          </section>
+
+          <div class="foot-nav">
+            <a class="btn" href="/app?view=modules">← Back to all modules</a>
+            ${next ? `<a class="btn btn-primary" href="/module/${esc(next.id)}">Next: ${esc(next.title)} →</a>` : `<a class="btn btn-primary" href="/app">Go to the trading desk →</a>`}
+          </div>
+        </main>`;
+
+      const vizRoot = document.getElementById("viz-root");
+      const draw = VISUALS[lesson.visual.type];
+      if (draw) draw(vizRoot); else vizRoot.innerHTML = `<p class="small">No visual for this module yet.</p>`;
+      document.getElementById("complete-btn")?.addEventListener("click", toggleComplete);
+      if (m) renderQuiz();
+    }
+
+    function refreshProgress() {
+      const m = mod; if (!m) return;
+      const done = m.answered.length, total = m.questions.length;
+      const meter = document.getElementById("side-meter"); if (meter) meter.style.width = (done / total * 100) + "%";
+      const sp = document.getElementById("side-progress"); if (sp) sp.textContent = `${done} of ${total} test questions correct`;
+      const ct = document.getElementById("chip-test"); if (ct) { ct.textContent = m.quiz_passed ? "Test passed" : `Test: ${done}/${total}`; ct.classList.toggle("ok", m.quiz_passed); }
+      const cd = document.getElementById("chip-done"); if (cd) { cd.textContent = m.completed ? "Completed" : "Not completed"; cd.classList.toggle("ok", m.completed); }
+      const cb = document.getElementById("complete-btn"); if (cb) { cb.textContent = m.completed ? "✓ Completed (click to undo)" : "Mark as completed"; cb.classList.toggle("btn-primary", !m.completed); }
+    }
+
+    function renderQuiz() {
+      const m = mod, box = document.getElementById("quiz");
+      box.innerHTML = m.questions.map((q, i) => {
+        const solved = m.answered.includes(i), wrong = wrongPicks[i] || [];
+        return `<div class="q"><div class="q-head"><span class="q-num">Q${i + 1}</span><span>${esc(q.question)}</span></div>
+          ${q.options.map((o, k) => `<button class="opt ${solved && k === q.answer_index ? "right" : ""} ${wrong.includes(k) ? "wrong" : ""}" ${solved || wrong.includes(k) ? "disabled" : ""} data-q="${i}" data-o="${k}">${solved && k === q.answer_index ? "✓ " : ""}${wrong.includes(k) ? "✗ " : ""}${esc(o)}</button>`).join("")}
+          ${!solved && hintFor[i] ? `<div class="note hint"><b>Hint:</b> ${esc(hintFor[i])}</div>` : ""}
+          ${solved ? `<div class="note good"><b>Correct.</b> ${esc(q.explanation)}</div>` : ""}</div>`;
+      }).join("") + (m.quiz_passed ? `<div class="banner"><b>Test passed.</b> You got ${m.questions.length - m.missed.length} of ${m.questions.length} right on the first try. <button class="btn" id="retake-btn" style="margin-left:8px;">Retake test</button></div>` : "");
+      box.querySelectorAll(".opt").forEach(b => b.addEventListener("click", () => answer(+b.dataset.q, +b.dataset.o)));
+      document.getElementById("retake-btn")?.addEventListener("click", retake);
+      refreshProgress();
+    }
+
+    async function api(path, options) {
+      const res = await fetch(path, options);
+      if (!res.ok) { let msg = "Something went wrong. Please try again."; try { msg = (await res.json()).detail || msg; } catch (e) {} toast(msg); return null; }
+      return res.json();
+    }
+    function adopt(newState) { state = newState; mod = (state.modules || []).find(m => m.id === MODULE_ID) || null; }
+
+    async function answer(qi, oi) {
+      const data = await api(`/api/modules/${MODULE_ID}/quiz`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question_index: qi, selected_option_index: oi }) });
+      if (!data) return;
+      if (data.correct) { delete hintFor[qi]; } else { (wrongPicks[qi] = wrongPicks[qi] || []).push(oi); hintFor[qi] = data.hint; }
+      adopt(data.state); renderQuiz();
+      if (data.correct && mod.quiz_passed) toast("Test passed and module marked complete!");
+    }
+    async function retake() {
+      const data = await api(`/api/modules/${MODULE_ID}/quiz/reset`, { method: "POST" });
+      if (!data) return;
+      Object.keys(wrongPicks).forEach(k => delete wrongPicks[k]); Object.keys(hintFor).forEach(k => delete hintFor[k]);
+      adopt(data); renderQuiz();
+    }
+    async function toggleComplete() {
+      const data = await api(`/api/modules/${MODULE_ID}/toggle`, { method: "POST" });
+      if (data) { adopt(data); refreshProgress(); }
+    }
+
+    let started = false;
+    async function boot() {
+      if (started) return; started = true;
+      const [s, l] = await Promise.all([api("/api/state"), api(`/api/lessons/${encodeURIComponent(MODULE_ID)}`)]);
+      const root = document.getElementById("root");
+      if (!l) { root.innerHTML = `<div class="loading" style="grid-column:1/-1;">We could not load this module. <a href="/app?view=modules">Back to all modules</a></div>`; return; }
+      if (!s) { root.innerHTML = `<div class="loading" style="grid-column:1/-1;">We could not load your progress. <a href="/app?view=modules">Back to all modules</a></div>`; return; }
+      lesson = l; adopt(s); render();
+      if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    }
+
+    const reveal = () => document.documentElement.classList.remove("auth-pending");
+    CT_AUTH.requireLogin().then(session => {
+      if (session === null) return;          // redirecting to /login
+      reveal(); boot();
+    }).catch(() => { reveal(); boot(); });
+    setTimeout(reveal, 6000);
+  </script>
+</body>
+</html>

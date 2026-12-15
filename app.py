@@ -13,13 +13,16 @@ from dotenv import load_dotenv
 import httpx
 import uvicorn
 from extra_modules import EXTRA_MODULES
+from lessons import LESSONS
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 BASE_DIR = Path(__file__).resolve().parent
-HTML_PATH = BASE_DIR / "index.html"
+# The website (pages, scripts, icon) lives in frontend/. This file is the backend: the API and the page server.
+FRONTEND_DIR = BASE_DIR / "frontend"
+HTML_PATH = FRONTEND_DIR / "index.html"
 STATE_PATH = BASE_DIR / "cleartrade_state.json"
 load_dotenv(BASE_DIR / ".env")
 # ---------------------------------------------------------------------------
@@ -1124,7 +1127,7 @@ def generate_tutor_reply(question: str, state: dict) -> dict:
 # ---------------------------------------------------------------------------
 def themed_page(filename: str) -> HTMLResponse:
     """Serve a standalone page that reuses the theme variables defined in index.html."""
-    page = BASE_DIR / filename
+    page = FRONTEND_DIR / filename
     if not page.exists() or not HTML_PATH.exists():
         raise HTTPException(status_code=404, detail=f"{filename} not found")
     app_html = HTML_PATH.read_text(encoding="utf-8")
@@ -1145,7 +1148,7 @@ def serve_login():
 
 @app.get("/auth.js")
 def serve_auth_js():
-    path = BASE_DIR / "auth.js"
+    path = FRONTEND_DIR / "auth.js"
     if not path.exists():
         raise HTTPException(status_code=404, detail="auth.js not found")
     return Response(path.read_text(encoding="utf-8"), media_type="application/javascript")
@@ -1155,7 +1158,24 @@ def serve_auth_js():
 @app.get("/favicon.ico")
 def serve_favicon():
     """The "CT" icon shown on the browser tab."""
-    return Response((BASE_DIR / "favicon.svg").read_text(encoding="utf-8"), media_type="image/svg+xml")
+    return Response((FRONTEND_DIR / "favicon.svg").read_text(encoding="utf-8"), media_type="image/svg+xml")
+
+
+@app.get("/module/{module_id}", response_class=HTMLResponse)
+def serve_module_page(module_id: str):
+    """The full-screen page for one module (explanation, visual, worked example and test)."""
+    if module_id not in MODULE_CATALOG:
+        raise HTTPException(status_code=404, detail="Module not found")
+    return themed_page("moduledetails.html")
+
+
+@app.get("/api/lessons/{module_id}")
+def get_lesson(module_id: str):
+    """The long-form lesson for a module. It is the same for everyone, so it is not stored per user."""
+    module = MODULE_CATALOG.get(module_id)
+    if not module or module_id not in LESSONS:
+        raise HTTPException(status_code=404, detail="Lesson not found")
+    return {**LESSONS[module_id], "id": module_id, "title": module["title"], "focus": module["focus"], "key_takeaway": module["key_takeaway"]}
 
 
 @app.get("/healthz")
@@ -1185,7 +1205,7 @@ def render_page() -> str:
     """Build the page by replacing each <!-- include: name.html --> with that file."""
     return re.sub(
         r"<!-- include: ([\w-]+\.html) -->",
-        lambda m: (BASE_DIR / m.group(1)).read_text(encoding="utf-8"),
+        lambda m: (FRONTEND_DIR / m.group(1)).read_text(encoding="utf-8"),
         HTML_PATH.read_text(encoding="utf-8"),
     )
 

@@ -27,7 +27,6 @@
       if (!confirm("Delete your profile, module progress, paper trades, and chat history?")) return;
       const res = await fetch("/api/data", { method: "DELETE" });
       if (res.ok) {
-        Object.keys(quizUi).forEach(id => delete quizUi[id]);
         appState = await res.json();
         renderAll();
         renderTradingView(activeSymbol);

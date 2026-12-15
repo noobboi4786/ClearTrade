@@ -1,0 +1,106 @@
+<!-- My modules tab -->
+
+<style>
+    /* Modules */
+    .module-item {
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 13px 14px;
+      margin-bottom: 10px;
+      background: var(--surface);
+      transition: all var(--transition);
+    }
+
+    .module-item:hover {
+      border-color: var(--border-strong);
+      background: var(--surface-alt);
+    }
+
+    .module-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .module-check {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      cursor: pointer;
+    }
+
+    .module-check input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+</style>
+
+      <!-- Focused Sub-Views -->
+      <section id="view-modules" style="display: none;">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">All Personalized Modules</div>
+            <button class="btn btn-sm" onclick="openOnboarding()">Update Form</button>
+          </div>
+          <div id="modules-list-full"></div>
+        </div>
+      </section>
+
+<script>
+    async function toggleModule(id) {
+      const res = await fetch(`/api/modules/${id}/toggle`, { method: "POST" });
+      if (res.ok) {
+        appState = await res.json();
+        renderAll();
+      }
+    }
+
+    // "Open" takes the learner to that module's own full page (lesson, visual, worked example and test).
+    function renderModulesHtml(modules) {
+      if (!modules || !modules.length) {
+        return `<div class="muted">No modules assigned yet. <button class="btn btn-sm" onclick="openOnboarding()">Fill out personalization form</button></div>`;
+      }
+      return modules.map(m => {
+        const total = (m.questions || []).length;
+        const done = (m.answered || []).length;
+        const status = m.quiz_passed ? "Test passed" : done ? `Test ${done}/${total}` : "";
+        return `
+          <div class="module-item">
+            <div class="module-top">
+              <label class="module-check">
+                <input type="checkbox" ${m.completed ? "checked" : ""} onchange="toggleModule('${m.id}')" />
+                <div>
+                  <div style="font-weight: 600; font-size: 0.92rem; ${m.completed ? "text-decoration: line-through; color: var(--muted);" : ""}">${escapeHtml(m.title)}</div>
+                  <div class="muted" style="font-size: 0.78rem;">${escapeHtml(m.focus)}${status ? ` • ${status}` : ""}</div>
+                </div>
+              </label>
+              <a class="btn btn-sm" href="/module/${encodeURIComponent(m.id)}">Open</a>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderModules() {
+      const mods = appState.modules || [];
+      const doneCount = mods.filter(m => m.completed).length;
+      document.getElementById("nav-mod-count").textContent = `${doneCount}/${mods.length}`;
+
+      const prof = appState.profile;
+      document.getElementById("learner-summary").textContent = prof
+        ? `${prof.name} (${prof.experience}) • ${doneCount} of ${mods.length} modules completed`
+        : "Complete onboarding to personalize modules";
+
+      const upNext = mods.filter(m => !m.completed).slice(0, 4);
+      const seeAll = mods.length > upNext.length
+        ? `<button class="btn btn-sm" onclick="switchView('modules')">See all ${mods.length} modules</button>`
+        : "";
+      document.getElementById("modules-list").innerHTML =
+        (upNext.length || !mods.length ? renderModulesHtml(upNext) : `<p class="muted">All modules completed.</p>`) + seeAll;
+      document.getElementById("modules-list-full").innerHTML = renderModulesHtml(mods);
+    }
+</script>
