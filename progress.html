@@ -10,6 +10,15 @@
           <button class="btn" style="color: var(--danger); border-color: var(--danger-border); background: var(--danger-soft);" onclick="deleteAllData()">
             Delete My Data &amp; Reset
           </button>
+          <div id="account-box" style="display: none; margin-top: 22px; padding-top: 18px; border-top: var(--bw) dashed var(--border-strong);">
+            <div class="card-title" style="margin-bottom: 6px;">Delete my account</div>
+            <p class="muted" style="margin-bottom: 12px;">
+              Permanently removes your login, profile, login history, modules, paper trades and tutor chat. This cannot be undone.
+            </p>
+            <button class="btn" style="color: var(--danger); border-color: var(--danger-border); background: var(--danger-soft);" onclick="deleteAccount()">
+              Delete My Account
+            </button>
+          </div>
         </div>
       </section>
 
@@ -27,7 +36,22 @@
       }
     }
 
+    async function deleteAccount() {
+      const typed = prompt("This permanently deletes your account and all your data.\n\nType DELETE to confirm.");
+      if (typed === null) return;
+      if (typed.trim() !== "DELETE") { showToast("Nothing deleted: you did not type DELETE."); return; }
+      const { error } = await CT_AUTH.client.rpc("delete_my_account");
+      if (error) {
+        showToast("Could not delete the account: " + error.message);
+        return;
+      }
+      await CT_AUTH.signOut();
+      location.href = "/login?deleted=1";
+    }
+
     function renderProgress() {
+      // Only people who log in have an account to delete.
+      document.getElementById("account-box").style.display = window.CT_AUTH && CT_AUTH.configured ? "block" : "none";
       const prof = appState.profile;
       const mods = appState.modules || [];
       const doneCount = mods.filter(m => m.completed).length;

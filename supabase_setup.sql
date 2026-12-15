@@ -103,6 +103,26 @@ grant select, insert, update on public.profiles      to authenticated;
 grant select, insert, update on public.user_sessions to authenticated;
 grant select, insert, update on public.user_state    to authenticated;
 
+-- ------------------------------------------------------------ delete account
+-- Lets a signed-in user delete their own account. Their profile, login history and saved data
+-- are removed with it (they all reference auth.users with "on delete cascade").
+create or replace function public.delete_my_account()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Not signed in';
+  end if;
+  delete from auth.users where id = auth.uid();
+end;
+$$;
+
+revoke all on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;
+
 -- Handy check after you have logged in once:
 --   select * from public.profiles;
 --   select * from public.user_sessions order by started_at desc;

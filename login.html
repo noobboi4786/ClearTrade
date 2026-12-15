@@ -392,6 +392,7 @@
         return;
       }
       if (params.get("expired")) showMsg("Your 1-day session has ended. Please log in again.", "info");
+      if (params.get("deleted")) showMsg("Your account and data have been deleted.", "info");
       if (params.get("error_description")) showMsg(friendly({ message: params.get("error_description") }), "error");
 
       // Password-recovery link: Supabase signs the user in temporarily so they can set a new password.

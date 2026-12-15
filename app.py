@@ -1158,6 +1158,12 @@ def serve_favicon():
     return Response((BASE_DIR / "favicon.svg").read_text(encoding="utf-8"), media_type="image/svg+xml")
 
 
+@app.get("/healthz")
+def health_check():
+    """Cheap address for Render and uptime monitors to ping."""
+    return {"ok": True}
+
+
 @app.get("/api/config")
 def public_config():
     """Public Supabase settings for the browser. The anon key is meant to be public;
