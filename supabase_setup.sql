@@ -77,11 +77,31 @@ create policy "Users read own sessions"   on public.user_sessions for select usi
 create policy "Users insert own sessions" on public.user_sessions for insert with check (auth.uid() = user_id);
 create policy "Users update own sessions" on public.user_sessions for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
+-- --------------------------------------------------------------- user_state
+-- Each person's learning profile, modules, paper trades and tutor chat. The server reads and writes
+-- it with the user's own login, so row level security keeps everyone to their own row.
+create table if not exists public.user_state (
+  user_id    uuid primary key references auth.users (id) on delete cascade,
+  state      jsonb not null,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.user_state enable row level security;
+
+drop policy if exists "Users read own state"   on public.user_state;
+drop policy if exists "Users insert own state" on public.user_state;
+drop policy if exists "Users update own state" on public.user_state;
+
+create policy "Users read own state"   on public.user_state for select using (auth.uid() = user_id);
+create policy "Users insert own state" on public.user_state for insert with check (auth.uid() = user_id);
+create policy "Users update own state" on public.user_state for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
 -- ---------------------------------------------------------------- permissions
 -- Some Supabase projects don't give signed-in users access to new tables automatically.
 -- The row level security policies above still limit everyone to their own rows.
 grant select, insert, update on public.profiles      to authenticated;
 grant select, insert, update on public.user_sessions to authenticated;
+grant select, insert, update on public.user_state    to authenticated;
 
 -- Handy check after you have logged in once:
 --   select * from public.profiles;

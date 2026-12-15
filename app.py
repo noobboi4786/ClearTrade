@@ -2,7 +2,10 @@ import json
 import os
 import re
 import threading
+import time
 import uuid
+from collections import defaultdict
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal, Optional
@@ -10,9 +13,10 @@ from dotenv import load_dotenv
 import httpx
 import uvicorn
 from extra_modules import EXTRA_MODULES
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
 BASE_DIR = Path(__file__).resolve().parent
 HTML_PATH = BASE_DIR / "index.html"
@@ -28,7 +32,61 @@ GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 # Alternative for deeper reasoning (~500 tokens/sec): "openai/gpt-oss-120b"
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 
-app = FastAPI(title="ClearTrade", version="1.0")
+# ---------------------------------------------------------------------------
+# Who is asking? (Supabase login)
+# ---------------------------------------------------------------------------
+# Every /api request must carry the user's Supabase access token. We ask Supabase who the token
+# belongs to, and keep that person's data in their own row of public.user_state.
+# If Supabase is not configured (local development), there is one shared local file instead.
+PUBLIC_API = {"/api/config", "/api/quotes", "/api/candles"}
+_current_user: ContextVar = ContextVar("current_user", default=None)
+_token_cache: dict = {}
+TOKEN_TTL_SECONDS = 60
+DB_SETUP_HINT = "Your database is not set up yet. Run the latest supabase_setup.sql in the Supabase SQL Editor."
+
+
+def _supabase():
+    url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+    key = os.getenv("SUPABASE_ANON_KEY", "").strip()
+    return (url, key) if url and key else None
+
+
+def _verify_token(token: str):
+    """Return the Supabase user id for this token, or None if it is not valid."""
+    cached = _token_cache.get(token)
+    if cached and cached[1] > time.time():
+        return cached[0]
+    url, key = _supabase()
+    try:
+        resp = httpx.get(f"{url}/auth/v1/user", headers={"apikey": key, "Authorization": f"Bearer {token}"}, timeout=8.0)
+    except httpx.HTTPError:
+        raise HTTPException(status_code=503, detail="Could not reach the login service. Try again in a moment.")
+    if resp.status_code in (401, 403):
+        _token_cache.pop(token, None)
+        return None
+    if resp.status_code != 200:
+        raise HTTPException(status_code=503, detail="The login service is not responding. Try again in a moment.")
+    user_id = resp.json().get("id")
+    if user_id:
+        if len(_token_cache) > 500:
+            _token_cache.clear()
+        _token_cache[token] = (user_id, time.time() + TOKEN_TTL_SECONDS)
+    return user_id
+
+
+async def require_user(request: Request) -> None:
+    path = request.url.path
+    if not path.startswith("/api/") or path in PUBLIC_API or not _supabase():
+        return
+    header = request.headers.get("authorization", "")
+    token = header[7:].strip() if header.lower().startswith("bearer ") else ""
+    user_id = await run_in_threadpool(_verify_token, token) if token else None
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Please log in again.")
+    _current_user.set({"id": user_id, "token": token})
+
+
+app = FastAPI(title="ClearTrade", version="1.0", dependencies=[Depends(require_user)])
 
 
 # ---------------------------------------------------------------------------
@@ -674,23 +732,60 @@ def sync_module_content(mod: dict) -> None:
         mod["quiz_passed"] = False
 
 
-def load_state() -> dict:
+def _db(method: str, params: dict | None = None, body: dict | None = None, extra: dict | None = None):
+    """Talk to public.user_state as the logged-in user (row level security limits it to their row)."""
+    url, key = _supabase()
+    user = _current_user.get()
+    headers = {"apikey": key, "Authorization": f"Bearer {user['token']}", "Content-Type": "application/json", **(extra or {})}
+    try:
+        resp = httpx.request(method, f"{url}/rest/v1/user_state", params=params, json=body, headers=headers, timeout=12.0)
+    except httpx.HTTPError:
+        raise HTTPException(status_code=503, detail="Could not reach the database. Try again in a moment.")
+    if resp.status_code in (401, 403, 404):
+        raise HTTPException(status_code=503, detail=DB_SETUP_HINT)
+    if resp.status_code >= 400:
+        raise HTTPException(status_code=503, detail="The database could not save your data. Try again in a moment.")
+    return resp
+
+
+def _read_saved_state():
+    """The saved state for the current user, or None if there is none yet."""
+    if _current_user.get():
+        rows = _db("GET", params={"select": "state", "limit": "1"}).json()
+        return rows[0]["state"] if rows else None
     if STATE_PATH.exists():
-        try:
-            state = json.loads(STATE_PATH.read_text(encoding="utf-8"))
+        return json.loads(STATE_PATH.read_text(encoding="utf-8"))
+    return None
+
+
+def load_state() -> dict:
+    try:
+        state = _read_saved_state()
+        if state is not None:
             state["faqs"] = BEGINNER_FAQS
             for mod in state.get("modules", []):
                 sync_module_content(mod)
             return state
-        except Exception:
-            pass
+    except HTTPException:
+        raise
+    except Exception:
+        pass
     state = fresh_state()
     save_state(state)
     return state
 
 
 def save_state(state: dict) -> None:
-    STATE_PATH.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    user = _current_user.get()
+    if user:
+        _db(
+            "POST",
+            params={"on_conflict": "user_id"},
+            body={"user_id": user["id"], "state": state, "updated_at": datetime.now(timezone.utc).isoformat()},
+            extra={"Prefer": "resolution=merge-duplicates,return=minimal"},
+        )
+    else:
+        STATE_PATH.write_text(json.dumps(state, indent=2), encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------
@@ -1237,12 +1332,17 @@ def reset_quiz(module_id: str):
 
 
 # Orders can come from the user and from the automatic SL/TP check at the same time.
-_order_lock = threading.RLock()
+_user_locks: dict = defaultdict(threading.RLock)
+
+
+def _order_lock() -> threading.RLock:
+    user = _current_user.get()
+    return _user_locks[user["id"] if user else "local"]
 
 
 @app.post("/api/orders")
 def place_order(order: OrderPayload):
-    with _order_lock:
+    with _order_lock():
         return _place_order(order)
 
 
@@ -1316,7 +1416,7 @@ def check_positions():
     live = {symbol: price for symbol, price in map(_fetch_quote, held) if price}
 
     triggered = []
-    with _order_lock:
+    with _order_lock():
         state = load_state()
         for symbol, price in live.items():
             pos = state["paper_account"]["positions"].get(symbol)

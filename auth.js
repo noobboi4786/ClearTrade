@@ -117,6 +117,27 @@
     return session;
   }
 
+  /* Every call to our own /api sends the signed-in user's token, so the server knows whose data to use.
+   * If the server says the token is no longer valid, go back to the login page. */
+  const nativeFetch = window.fetch.bind(window);
+  const PUBLIC_API = ["/api/config", "/api/quotes", "/api/candles"];
+  window.fetch = async function (input, options) {
+    const url = typeof input === "string" ? input : (input && input.url) || "";
+    const path = url.split("?")[0];
+    if (!path.startsWith("/api/") || PUBLIC_API.includes(path)) return nativeFetch(input, options);
+    const session = await getSession();
+    if (session) {
+      const headers = new Headers((options && options.headers) || (typeof input !== "string" && input.headers) || {});
+      headers.set("Authorization", "Bearer " + session.access_token);
+      options = { ...(options || {}), headers };
+    }
+    const res = await nativeFetch(input, options);
+    if (res.status === 401 && configured && !/\/login/.test(location.pathname)) {
+      location.replace("/login?expired=1&next=" + encodeURIComponent(location.pathname + location.search));
+    }
+    return res;
+  };
+
   window.CT_AUTH = {
     SESSION_MS, init, getSession, hasValidSession, recordLogin, signOut, requireLogin,
     get client() { return client; },
