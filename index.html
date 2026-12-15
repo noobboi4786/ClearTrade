@@ -516,40 +516,113 @@
           <div class="muted">Educational only — not financial advice. Tell us what you want to learn and any beliefs you're curious about.</div>
         </div>
       </div>
-      <form onsubmit="submitOnboarding(event)">
-        <div class="field">
-          <label for="ob-name">Your Name</label>
-          <input id="ob-name" placeholder="e.g., Rohan" required />
-        </div>
-        <div class="field">
-          <label for="ob-exp">Trading Experience</label>
-          <select id="ob-exp">
-            <option value="beginner">Beginner (new to trading)</option>
-            <option value="intermediate">Intermediate (know basics, building consistency)</option>
-            <option value="experienced">Experienced (refining weak spots)</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>Your Goals</label>
-          <label class="check-row"><input type="checkbox" class="ob-goal" value="Clear misconceptions and build strong fundamentals" checked /> Clear misconceptions and build strong fundamentals</label>
-          <label class="check-row"><input type="checkbox" class="ob-goal" value="Understand charts and where price moves" checked /> Understand charts and where price moves</label>
-          <label class="check-row"><input type="checkbox" class="ob-goal" value="Practice risk & order sizing on paper" checked /> Practice risk &amp; order sizing on paper</label>
-        </div>
-        <div class="field">
-          <label>Beliefs or Misconceptions You Want to Test</label>
-          <label class="check-row"><input type="checkbox" class="ob-belief" value="You need to be great at math to trade well" checked /> "You need to be great at math to trade well"</label>
-          <label class="check-row"><input type="checkbox" class="ob-belief" value="Short-term trading is basically gambling and luck" checked /> "Short-term trading is basically gambling and luck"</label>
-          <label class="check-row"><input type="checkbox" class="ob-belief" value="Paper trading success means live trading will be the same" /> "Paper trading success means live trading will be the same"</label>
-        </div>
-        <div class="field">
-          <label class="check-row"><input type="checkbox" id="ob-under18" onchange="toggleGuardian()" /> I am under 18 years old</label>
-          <div id="guardian-box" style="display: none; margin-left: 24px;">
-            <label class="check-row"><input type="checkbox" id="ob-consent" /> Parent or guardian consent confirmed for educational paper-trading use</label>
+      <form id="ob-form" onsubmit="submitOnboarding(event)" novalidate>
+        <div class="muted mono" id="ob-progress" style="margin-bottom:12px;"></div>
+
+        <div class="ob-step" data-title="About you">
+          <div class="field">
+            <label for="ob-name">Your Name</label>
+            <input id="ob-name" placeholder="e.g., Rohan" maxlength="80" />
+          </div>
+          <div class="field">
+            <label for="ob-exp">Trading Experience</label>
+            <select id="ob-exp">
+              <option value="beginner">Beginner (new to trading)</option>
+              <option value="intermediate">Intermediate (know basics, building consistency)</option>
+              <option value="experienced">Experienced (refining weak spots)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Which markets interest you? (pick any)</label>
+            <label class="check-row"><input type="checkbox" class="ob-interest" value="Stocks" /> Stocks</label>
+            <label class="check-row"><input type="checkbox" class="ob-interest" value="Index funds and ETFs" /> Index funds and ETFs</label>
+            <label class="check-row"><input type="checkbox" class="ob-interest" value="Crypto" /> Crypto</label>
+            <label class="check-row"><input type="checkbox" class="ob-interest" value="Gold and oil" /> Gold and oil</label>
+          </div>
+          <div class="field ob-radio" data-key="time">
+            <label>How much time can you give to learning each week?</label>
+            <label class="check-row"><input type="radio" name="ob-time" value="under_1" /> Less than 1 hour</label>
+            <label class="check-row"><input type="radio" name="ob-time" value="1_to_3" /> 1 to 3 hours</label>
+            <label class="check-row"><input type="radio" name="ob-time" value="over_3" /> More than 3 hours</label>
+          </div>
+          <div class="field">
+            <label class="check-row"><input type="checkbox" id="ob-under18" onchange="toggleGuardian()" /> I am under 18 years old</label>
+            <div id="guardian-box" style="display: none; margin-left: 24px;">
+              <label class="check-row"><input type="checkbox" id="ob-consent" /> Parent or guardian consent confirmed for educational paper-trading use</label>
+            </div>
           </div>
         </div>
+
+        <div class="ob-step" data-title="How you trade">
+          <div class="field ob-radio" data-key="horizon">
+            <label>How long would you usually hold a trade?</label>
+            <label class="check-row"><input type="radio" name="ob-horizon" value="day" /> Minutes to hours</label>
+            <label class="check-row"><input type="radio" name="ob-horizon" value="swing" /> Days to weeks</label>
+            <label class="check-row"><input type="radio" name="ob-horizon" value="long" /> Months to years</label>
+            <label class="check-row"><input type="radio" name="ob-horizon" value="unsure" /> Not sure yet</label>
+          </div>
+          <div class="field ob-radio" data-key="risk">
+            <label>How comfortable are you with losses?</label>
+            <label class="check-row"><input type="radio" name="ob-risk" value="cautious" /> Cautious: I want to keep losses very small</label>
+            <label class="check-row"><input type="radio" name="ob-risk" value="balanced" /> Balanced: some ups and downs are fine</label>
+            <label class="check-row"><input type="radio" name="ob-risk" value="curious" /> Curious: I want to see what bigger risks feel like</label>
+          </div>
+          <div class="field ob-radio" data-key="drawdown">
+            <label>A stock you bought falls 10%. What would you most likely do?</label>
+            <label class="check-row"><input type="radio" name="ob-drawdown" value="plan" /> Follow the exit I planned before buying</label>
+            <label class="check-row"><input type="radio" name="ob-drawdown" value="hold" /> Hold and hope it comes back</label>
+            <label class="check-row"><input type="radio" name="ob-drawdown" value="buy_more" /> Buy more to lower my average price</label>
+            <label class="check-row"><input type="radio" name="ob-drawdown" value="panic" /> Sell straight away</label>
+          </div>
+          <div class="field ob-radio" data-key="streak">
+            <label>You lose three trades in a row. What happens next?</label>
+            <label class="check-row"><input type="radio" name="ob-streak" value="review" /> I stop and review what went wrong</label>
+            <label class="check-row"><input type="radio" name="ob-streak" value="same" /> I carry on the same way</label>
+            <label class="check-row"><input type="radio" name="ob-streak" value="bigger" /> I trade bigger to win the money back</label>
+            <label class="check-row"><input type="radio" name="ob-streak" value="quit" /> I lose confidence and stop trading</label>
+          </div>
+          <div class="field ob-radio" data-key="method">
+            <label>How do you usually decide what to buy?</label>
+            <label class="check-row"><input type="radio" name="ob-method" value="research" /> I research the company or fund</label>
+            <label class="check-row"><input type="radio" name="ob-method" value="chart" /> I look at the price chart</label>
+            <label class="check-row"><input type="radio" name="ob-method" value="tip" /> Tips from friends or social media</label>
+            <label class="check-row"><input type="radio" name="ob-method" value="gut" /> Gut feeling</label>
+            <label class="check-row"><input type="radio" name="ob-method" value="never" /> I have not bought anything yet</label>
+          </div>
+        </div>
+
+        <div class="ob-step" data-title="Goals and beliefs">
+          <div class="field ob-radio" data-key="challenge">
+            <label>What do you find hardest right now?</label>
+            <label class="check-row"><input type="radio" name="ob-challenge" value="charts" /> Reading charts</label>
+            <label class="check-row"><input type="radio" name="ob-challenge" value="sizing" /> Deciding how much to buy</label>
+            <label class="check-row"><input type="radio" name="ob-challenge" value="emotions" /> Controlling fear and greed</label>
+            <label class="check-row"><input type="radio" name="ob-challenge" value="timing" /> Knowing when to sell</label>
+            <label class="check-row"><input type="radio" name="ob-challenge" value="basics" /> Understanding the basic terms</label>
+          </div>
+          <div class="field">
+            <label>Your Goals (pick at least one)</label>
+            <label class="check-row"><input type="checkbox" class="ob-goal" value="Clear misconceptions and build strong fundamentals" /> Clear misconceptions and build strong fundamentals</label>
+            <label class="check-row"><input type="checkbox" class="ob-goal" value="Understand charts and where price moves" /> Understand charts and where price moves</label>
+            <label class="check-row"><input type="checkbox" class="ob-goal" value="Practice risk & order sizing on paper" /> Practice risk &amp; order sizing on paper</label>
+            <label class="check-row"><input type="checkbox" class="ob-goal" value="Control emotions and stick to a plan" /> Control emotions and stick to a plan</label>
+            <label class="check-row"><input type="checkbox" class="ob-goal" value="Learn about long-term investing and SIPs" /> Learn about long-term investing and SIPs</label>
+          </div>
+          <div class="field">
+            <label>Which of these would you like to test? (optional)</label>
+            <label class="check-row"><input type="checkbox" class="ob-belief" value="You need to be great at math to trade well" /> "You need to be great at math to trade well"</label>
+            <label class="check-row"><input type="checkbox" class="ob-belief" value="Short-term trading is basically gambling and luck" /> "Short-term trading is basically gambling and luck"</label>
+            <label class="check-row"><input type="checkbox" class="ob-belief" value="Paper trading success means live trading will be the same" /> "Paper trading success means live trading will be the same"</label>
+            <label class="check-row"><input type="checkbox" class="ob-belief" value="You have to win most of your trades to make money" /> "You have to win most of your trades to make money"</label>
+            <label class="check-row"><input type="checkbox" class="ob-belief" value="Following a hot tip is a good way to pick trades" /> "Following a hot tip is a good way to pick trades"</label>
+            <label class="check-row"><input type="checkbox" class="ob-belief" value="A stop-loss always sells at exactly the price you set" /> "A stop-loss always sells at exactly the price you set"</label>
+          </div>
+        </div>
+
         <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;">
           <button type="button" class="btn" onclick="closeOnboarding()">Cancel</button>
-          <button type="submit" class="btn btn-primary">Build My Modules</button>
+          <button type="button" class="btn" id="ob-back" onclick="showObStep(obStep - 1)">Back</button>
+          <button type="submit" class="btn btn-primary" id="ob-next">Next</button>
         </div>
       </form>
     </div>
@@ -672,14 +745,46 @@
       window._toastTimer = setTimeout(() => { el.style.display = "none"; }, 3200);
     }
 
+    let obStep = 0;
+
+    function showObStep(n) {
+      const steps = [...document.querySelectorAll(".ob-step")];
+      obStep = Math.min(Math.max(n, 0), steps.length - 1);
+      steps.forEach((s, i) => s.style.display = i === obStep ? "block" : "none");
+      document.getElementById("ob-progress").textContent = `Step ${obStep + 1} of ${steps.length} · ${steps[obStep].dataset.title}`;
+      document.getElementById("ob-back").style.display = obStep ? "" : "none";
+      document.getElementById("ob-next").textContent = obStep === steps.length - 1 ? "Build My Modules" : "Next";
+      document.querySelector("#onboarding-modal .modal").scrollTop = 0;
+    }
+
+    // What is still missing on the current step, or "" if it is complete.
+    function obMissing() {
+      const step = document.querySelectorAll(".ob-step")[obStep];
+      if (step.querySelector("#ob-name") && !document.getElementById("ob-name").value.trim()) return "Please enter your name.";
+      const open = [...step.querySelectorAll(".ob-radio")].find(q => !q.querySelector("input:checked"));
+      if (open) return "Please answer: " + open.querySelector("label").textContent;
+      if (step.querySelector(".ob-goal") && !step.querySelector(".ob-goal:checked")) return "Please pick at least one goal.";
+      return "";
+    }
+
     function openOnboarding() {
+      document.getElementById("ob-form").reset();
+      toggleGuardian();
       if (appState && appState.profile) {
+        const p = appState.profile;
+        const saved = { ...(p.answers || {}), risk: p.answers ? p.risk_comfort : "" };
+        document.querySelectorAll(".ob-radio input").forEach(x => x.checked = saved[x.name.slice(3)] === x.value);
+        const interests = (saved.interests || "").split(", ");
+        document.querySelectorAll(".ob-interest").forEach(x => x.checked = interests.includes(x.value));
+        document.querySelectorAll(".ob-goal").forEach(x => x.checked = (p.goals || []).includes(x.value));
+        document.querySelectorAll(".ob-belief").forEach(x => x.checked = (p.beliefs || []).includes(x.value));
         document.getElementById("ob-name").value = appState.profile.name || "";
         document.getElementById("ob-exp").value = appState.profile.experience || "beginner";
         document.getElementById("ob-under18").checked = !!appState.profile.age_under_18;
         document.getElementById("ob-consent").checked = !!appState.profile.guardian_consent;
         toggleGuardian();
       }
+      showObStep(0);
       document.getElementById("onboarding-modal").classList.add("open");
     }
 
@@ -694,6 +799,14 @@
 
     async function submitOnboarding(e) {
       e.preventDefault();
+      const missing = obMissing();
+      if (missing) { showToast(missing); return; }
+      if (obStep < document.querySelectorAll(".ob-step").length - 1) { showObStep(obStep + 1); return; }
+      const answers = {};
+      document.querySelectorAll(".ob-radio input:checked").forEach(x => answers[x.name.slice(3)] = x.value);
+      const risk = answers.risk;
+      delete answers.risk;
+      answers.interests = [...document.querySelectorAll(".ob-interest:checked")].map(x => x.value).join(", ");
       const goals = [...document.querySelectorAll(".ob-goal:checked")].map(x => x.value);
       const beliefs = [...document.querySelectorAll(".ob-belief:checked")].map(x => x.value);
       const payload = {
@@ -701,6 +814,8 @@
         experience: document.getElementById("ob-exp").value,
         goals,
         beliefs,
+        answers,
+        risk_comfort: risk,
         age_under_18: document.getElementById("ob-under18").checked,
         guardian_consent: document.getElementById("ob-consent").checked,
       };

@@ -9,6 +9,7 @@ from typing import Literal, Optional
 from dotenv import load_dotenv
 import httpx
 import uvicorn
+from extra_modules import EXTRA_MODULES
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
@@ -41,6 +42,7 @@ class OnboardingPayload(BaseModel):
     goals: list[str] = Field(default_factory=list)
     beliefs: list[str] = Field(default_factory=list)
     risk_comfort: Literal["cautious", "balanced", "curious"] = "cautious"
+    answers: dict[str, str] = Field(default_factory=dict, max_length=12)
 
 
 class QuizSubmission(BaseModel):
@@ -551,19 +553,66 @@ CANDLE_PATTERNS = [
     },
 ]
 
+MODULE_CATALOG.update(EXTRA_MODULES)
+
+
+MIN_MODULES = 8
+
 
 def build_personalized_modules(profile: dict) -> list[dict]:
-    selected_ids: list[str] = []
-    beliefs_text = " ".join(profile.get("beliefs", [])).lower()
-    goals_text = " ".join(profile.get("goals", [])).lower()
+    """Pick modules from the learner's experience, goals, beliefs and answers."""
+    beliefs = " ".join(profile.get("beliefs", [])).lower()
+    goals = " ".join(profile.get("goals", [])).lower()
+    answers = profile.get("answers") or {}
+    experience = profile.get("experience")
+    beginner = experience == "beginner"
+    challenge = answers.get("challenge")
+    method = answers.get("method")
+    streak = answers.get("streak")
+    drawdown = answers.get("drawdown")
+    horizon = answers.get("horizon")
+    interests = answers.get("interests", "")
+    risk = profile.get("risk_comfort") if answers else None
+    wants_charts = "charts" in goals or challenge == "charts" or method == "chart"
+    long_view = "long-term" in goals or horizon == "long" or "Index funds" in interests
 
-    if "math" in beliefs_text or profile.get("experience") == "beginner":
-        selected_ids.append("math_myth")
-    if "gambl" in beliefs_text or "luck" in beliefs_text:
-        selected_ids.append("luck_vs_edge")
-    if "chart" in goals_text or "buy" in goals_text or "sell" in goals_text or profile.get("experience") != "beginner":
-        selected_ids.append("chart_context")
-    selected_ids.append("paper_psychology")
+    # Listed in learning order: the learner sees them in this sequence.
+    rules = {
+        "market_basics": beginner or challenge == "basics" or method == "never",
+        "math_myth": beginner or "math" in beliefs or "win most" in beliefs
+            or challenge == "sizing" or drawdown in ("buy_more", "hold"),
+        "order_types": not beginner or "stop-loss" in beliefs or challenge == "timing" or horizon == "day",
+        "position_sizing": "sizing" in goals or challenge == "sizing"
+            or drawdown in ("buy_more", "hold") or risk == "curious",
+        "exit_planning": "sizing" in goals or "stop-loss" in beliefs or challenge == "timing"
+            or drawdown in ("buy_more", "hold", "panic"),
+        "luck_vs_edge": "gambl" in beliefs or "luck" in beliefs or "hot tip" in beliefs
+            or streak == "bigger" or method in ("tip", "gut"),
+        "emotions": "emotions" in goals or challenge == "emotions"
+            or streak in ("bigger", "quit") or drawdown == "panic",
+        "trading_plan": not beginner or "plan" in goals or streak in ("same", "bigger"),
+        "candlesticks": wants_charts,
+        "chart_context": not beginner or wants_charts or "buy" in goals or "sell" in goals,
+        "indicators": experience == "experienced" or (wants_charts and not beginner),
+        "research": method in ("research", "tip", "gut") or "hot tip" in beliefs or "Stocks" in interests,
+        "long_term": long_view,
+        "diversification": long_view or risk == "cautious",
+        "volatile_markets": "Crypto" in interests or "Gold" in interests,
+        "leverage": experience == "experienced" or risk == "curious" or horizon == "day",
+        "performance": not beginner or "win most" in beliefs,
+        "scams": bool(profile.get("age_under_18")) or method == "tip" or "hot tip" in beliefs or "Crypto" in interests,
+        "paper_psychology": True,
+    }
+    # Every path gets at least MIN_MODULES: top up with core topics, then restore learning order.
+    core = [
+        "market_basics" if beginner else "performance", "order_types", "position_sizing", "exit_planning",
+        "emotions", "candlesticks", "trading_plan", "scams", "diversification", "chart_context",
+    ]
+    for module_id in core:
+        if sum(map(bool, rules.values())) >= MIN_MODULES:
+            break
+        rules[module_id] = True
+    selected_ids = [module_id for module_id, wanted in rules.items() if wanted]
 
     seen = set()
     ordered = []

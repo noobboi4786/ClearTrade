@@ -242,7 +242,12 @@
         ? `${prof.name} (${prof.experience}) • ${doneCount} of ${mods.length} modules completed`
         : "Complete onboarding to personalize modules";
 
-      document.getElementById("modules-list").innerHTML = renderModulesHtml(mods);
+      const upNext = mods.filter(m => !m.completed || openLessons[m.id]).slice(0, 4);
+      const seeAll = mods.length > upNext.length
+        ? `<button class="btn btn-sm" onclick="switchView('modules')">See all ${mods.length} modules</button>`
+        : "";
+      document.getElementById("modules-list").innerHTML =
+        (upNext.length || !mods.length ? renderModulesHtml(upNext) : `<p class="muted">All modules completed.</p>`) + seeAll;
       document.getElementById("modules-list-full").innerHTML = renderModulesHtml(mods);
     }
 </script>
