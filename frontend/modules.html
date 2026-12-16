@@ -1,50 +1,107 @@
 <!-- My modules tab -->
 
 <style>
-    /* Modules */
-    .module-item {
-      border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 13px 14px;
-      margin-bottom: 10px;
+    /* ---- Module cards: one markup, two layouts (blocks / list) ---- */
+    .mod-wrap { display: grid; gap: 14px; }
+    .mod-wrap.blocks { grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 18px; }
+
+    .mod-card {
+      --c: var(--accent);
+      position: relative;
+      display: flex; gap: 16px;
+      padding: 18px 20px;
       background: var(--surface);
+      border: var(--bw) solid var(--border);
+      border-radius: var(--radius);
       transition: all var(--transition);
     }
+    .mod-card:hover { border-color: var(--c); background: var(--surface-alt); transform: translateY(-2px); }
+    .mod-card.is-done { border-color: var(--success-border); }
 
-    .module-item:hover {
-      border-color: var(--border-strong);
-      background: var(--surface-alt);
+    .mod-ico {
+      flex: none; width: 56px; height: 56px; border-radius: 16px;
+      display: grid; place-items: center;
+      color: var(--c);
+      background: color-mix(in srgb, var(--c) 15%, transparent);
+      border: var(--bw) solid color-mix(in srgb, var(--c) 35%, transparent);
+    }
+    .mod-ico svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .mod-ico svg .dot { fill: currentColor; stroke: none; }
+
+    .mod-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+    .mod-kicker {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-secondary);
+    }
+    .mod-chip {
+      padding: 2px 9px; border-radius: 99px; letter-spacing: 0.04em; text-transform: none; font-weight: 700; font-size: 0.74rem;
+      background: var(--accent-soft); color: var(--accent); border: var(--bw) solid var(--accent-border);
+    }
+    .mod-chip.pass { background: var(--success-soft); color: var(--success); border-color: var(--success-border); }
+    .mod-title {
+      font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; line-height: 1.25; color: var(--text); text-decoration: none;
+    }
+    .mod-title:hover { color: var(--c); }
+    .is-done .mod-title { text-decoration: line-through; text-decoration-thickness: 1px; color: var(--text-secondary); }
+    .mod-focus { font-size: 1rem; line-height: 1.45; color: var(--text-secondary); }
+
+    .mod-prog { display: flex; align-items: center; gap: 10px; margin-top: 4px; font-size: 0.82rem; color: var(--text-secondary); }
+    .mod-prog .bar { flex: 1; height: 7px; border-radius: 99px; background: var(--border); overflow: hidden; max-width: 220px; }
+    .mod-prog .bar i { display: block; height: 100%; border-radius: 99px; background: var(--c); }
+
+    .mod-actions { display: flex; align-items: center; gap: 14px; }
+    .mod-done { display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: 600; cursor: pointer; color: var(--text-secondary); }
+    .mod-done input { width: 20px; height: 20px; accent-color: var(--success); cursor: pointer; }
+    .mod-open { font-size: 0.95rem; padding: 9px 18px; white-space: nowrap; text-decoration: none; }
+
+    /* Blocks: a tall card, icon on top, actions at the bottom */
+    .blocks .mod-card { flex-direction: column; gap: 14px; padding: 22px; }
+    .blocks .mod-ico { width: 64px; height: 64px; border-radius: 18px; }
+    .blocks .mod-ico svg { width: 34px; height: 34px; }
+    .blocks .mod-actions { justify-content: space-between; margin-top: 4px; padding-top: 14px; border-top: var(--bw) dashed var(--border-strong); }
+    .blocks .mod-focus { flex: 1; }
+
+    /* List: one row each, actions on the right */
+    .list .mod-card { align-items: center; }
+    .list .mod-actions { flex: none; }
+
+    @media (max-width: 720px) {
+      .list .mod-card { flex-wrap: wrap; }
+      .list .mod-actions { width: 100%; justify-content: space-between; }
     }
 
-    .module-top {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 10px;
+    /* Toolbar: layout switch + overall progress */
+    .mod-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+    .mod-overall { flex: 1; min-width: 220px; }
+    .mod-overall .top { display: flex; justify-content: space-between; font-size: 0.95rem; font-weight: 600; margin-bottom: 7px; }
+    .mod-overall .bar { height: 10px; border-radius: 99px; background: var(--border); overflow: hidden; }
+    .mod-overall .bar i { display: block; height: 100%; border-radius: 99px; background: var(--success); transition: width 0.4s; }
+    .layout-switch { display: inline-flex; border: var(--bw) solid var(--border-strong); border-radius: 99px; overflow: hidden; }
+    .layout-switch button {
+      display: inline-flex; align-items: center; gap: 7px; padding: 8px 16px; cursor: pointer;
+      background: none; border: 0; color: var(--text-secondary); font: inherit; font-size: 0.9rem; font-weight: 600;
     }
-
-    .module-check {
-      display: flex;
-      align-items: flex-start;
-      gap: 11px;
-      cursor: pointer;
-    }
-
-    .module-check input[type="checkbox"] {
-      width: 18px;
-      height: 18px;
-      margin-top: 2px;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
+    .layout-switch button svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+    .layout-switch button.on { background: var(--accent); color: var(--on-accent); }
 </style>
 
       <!-- Focused Sub-Views -->
       <section id="view-modules" style="display: none;">
         <div class="card">
           <div class="card-header">
-            <div class="card-title">All Personalized Modules</div>
+            <div class="card-title" style="font-size: 1.4rem;">All Personalized Modules</div>
             <button class="btn btn-sm" onclick="openOnboarding()">Update Form</button>
+          </div>
+          <div class="mod-toolbar">
+            <div class="mod-overall" id="modules-overall"></div>
+            <div class="layout-switch" role="group" aria-label="Choose how modules are laid out">
+              <button type="button" id="layout-blocks" onclick="setModulesLayout('blocks')" title="Show modules as blocks">
+                <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Blocks
+              </button>
+              <button type="button" id="layout-list" onclick="setModulesLayout('list')" title="Show modules as a list">
+                <svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>List
+              </button>
+            </div>
           </div>
           <div id="modules-list-full"></div>
         </div>
@@ -59,30 +116,68 @@
       }
     }
 
+    // One icon per module (24x24, drawn with the theme's colour).
+    const MODULE_ICONS = {
+      market_basics: '<path d="M3 10l9-6 9 6"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
+      math_myth: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>',
+      order_types: '<path d="M4 8a2 2 0 0 1 0 8v2h16v-2a2 2 0 0 1 0-8V6H4z"/><path d="M12 8v2M12 13v2"/>',
+      position_sizing: '<circle cx="12" cy="12" r="9"/><path d="M12 3v9h9"/>',
+      exit_planning: '<path d="M10 4H5v16h5"/><path d="M14 8l4 4-4 4M18 12H9"/>',
+      luck_vs_edge: '<rect x="4" y="4" width="16" height="16" rx="3"/><circle class="dot" cx="9" cy="9" r="1.3"/><circle class="dot" cx="15" cy="9" r="1.3"/><circle class="dot" cx="9" cy="15" r="1.3"/><circle class="dot" cx="15" cy="15" r="1.3"/>',
+      emotions: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2"/><circle class="dot" cx="9" cy="9.5" r="1"/><circle class="dot" cx="15" cy="9.5" r="1"/>',
+      trading_plan: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 14l2 2 4-4"/>',
+      candlesticks: '<path d="M7 3v3M7 17v4M17 6v3M17 18v3"/><rect x="5" y="6" width="4" height="11" rx="1"/><rect x="15" y="9" width="4" height="9" rx="1"/>',
+      chart_context: '<path d="M3 17l5-5 4 3 8-9"/><path d="M15 6h5v5"/>',
+      indicators: '<path d="M3 15c3-9 5-9 7 0s4 9 7 0c1-3 2.5-5 4-4"/>',
+      research: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>',
+      long_term: '<path d="M12 21v-8"/><path d="M12 13c0-4 3-6 7-6 0 4-3 6-7 6zM12 16c0-3-2.5-5-6-5 0 3 2.5 5 6 5z"/>',
+      diversification: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+      volatile_markets: '<path d="M3 12l3-7 4 14 4-12 3 9 4-4"/>',
+      leverage: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+      performance: '<path d="M5 20V10M12 20V4M19 20v-7"/>',
+      scams: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
+      paper_psychology: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 11h8M8 15h5"/>',
+    };
+    const MODULE_ICON_FALLBACK = '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/>';
+    const MODULE_COLORS = ["var(--accent)", "var(--success)", "var(--warn)", "var(--entry, var(--accent))"];
+
+    // "blocks" (cards in a grid) or "list" (one row each). The learner's choice is remembered.
+    let modulesLayout = localStorage.getItem("cleartrade_modules_layout") === "list" ? "list" : "blocks";
+    function setModulesLayout(layout) {
+      modulesLayout = layout;
+      localStorage.setItem("cleartrade_modules_layout", layout);
+      renderModules();
+    }
+
     // "Open" takes the learner to that module's own full page (lesson, visual, worked example and test).
-    function renderModulesHtml(modules) {
+    function renderModulesHtml(modules, layout) {
       if (!modules || !modules.length) {
         return `<div class="muted">No modules assigned yet. <button class="btn btn-sm" onclick="openOnboarding()">Fill out personalization form</button></div>`;
       }
-      return modules.map(m => {
+      const all = appState.modules || [];
+      const cards = modules.map(m => {
+        const n = all.findIndex(x => x.id === m.id);
         const total = (m.questions || []).length;
         const done = (m.answered || []).length;
-        const status = m.quiz_passed ? "Test passed" : done ? `Test ${done}/${total}` : "";
+        const chip = m.quiz_passed ? `<span class="mod-chip pass">✓ Test passed</span>` : done ? `<span class="mod-chip">Test ${done}/${total}</span>` : "";
+        const prog = total ? `<div class="mod-prog"><div class="bar"><i style="width:${Math.round(100 * done / total)}%"></i></div><span>${done} of ${total} questions</span></div>` : "";
+        const href = `/module/${encodeURIComponent(m.id)}`;
         return `
-          <div class="module-item">
-            <div class="module-top">
-              <label class="module-check">
-                <input type="checkbox" ${m.completed ? "checked" : ""} onchange="toggleModule('${m.id}')" />
-                <div>
-                  <div style="font-weight: 600; font-size: 0.92rem; ${m.completed ? "text-decoration: line-through; color: var(--muted);" : ""}">${escapeHtml(m.title)}</div>
-                  <div class="muted" style="font-size: 0.78rem;">${escapeHtml(m.focus)}${status ? ` • ${status}` : ""}</div>
-                </div>
-              </label>
-              <a class="btn btn-sm" href="/module/${encodeURIComponent(m.id)}">Open</a>
+          <article class="mod-card ${m.completed ? "is-done" : ""}" style="--c:${MODULE_COLORS[(n < 0 ? 0 : n) % MODULE_COLORS.length]}">
+            <div class="mod-ico"><svg viewBox="0 0 24 24" aria-hidden="true">${MODULE_ICONS[m.id] || MODULE_ICON_FALLBACK}</svg></div>
+            <div class="mod-body">
+              <div class="mod-kicker"><span>Module ${n + 1}</span>${chip}</div>
+              <a class="mod-title" href="${href}">${escapeHtml(m.title)}</a>
+              <div class="mod-focus">${escapeHtml(m.focus)}</div>
+              ${prog}
             </div>
-          </div>
-        `;
+            <div class="mod-actions">
+              <label class="mod-done"><input type="checkbox" ${m.completed ? "checked" : ""} onchange="toggleModule('${m.id}')" /> ${m.completed ? "Done" : "Mark done"}</label>
+              <a class="btn btn-primary mod-open" href="${href}">Open →</a>
+            </div>
+          </article>`;
       }).join("");
+      return `<div class="mod-wrap ${layout}">${cards}</div>`;
     }
 
     function renderModules() {
@@ -95,12 +190,19 @@
         ? `${prof.name} (${prof.experience}) • ${doneCount} of ${mods.length} modules completed`
         : "Complete onboarding to personalize modules";
 
+      // The desk shows the next few as a compact list; the Modules tab shows everything in the chosen layout.
       const upNext = mods.filter(m => !m.completed).slice(0, 4);
       const seeAll = mods.length > upNext.length
-        ? `<button class="btn btn-sm" onclick="switchView('modules')">See all ${mods.length} modules</button>`
+        ? `<button class="btn btn-sm" style="margin-top:14px;" onclick="switchView('modules')">See all ${mods.length} modules</button>`
         : "";
       document.getElementById("modules-list").innerHTML =
-        (upNext.length || !mods.length ? renderModulesHtml(upNext) : `<p class="muted">All modules completed.</p>`) + seeAll;
-      document.getElementById("modules-list-full").innerHTML = renderModulesHtml(mods);
+        (upNext.length || !mods.length ? renderModulesHtml(upNext, "list") : `<p class="muted">All modules completed.</p>`) + seeAll;
+
+      document.getElementById("modules-overall").innerHTML = mods.length
+        ? `<div class="top"><span>${doneCount} of ${mods.length} modules completed</span><span>${Math.round(100 * doneCount / mods.length)}%</span></div><div class="bar"><i style="width:${100 * doneCount / mods.length}%"></i></div>`
+        : "";
+      document.getElementById("layout-blocks").classList.toggle("on", modulesLayout === "blocks");
+      document.getElementById("layout-list").classList.toggle("on", modulesLayout === "list");
+      document.getElementById("modules-list-full").innerHTML = renderModulesHtml(mods, modulesLayout);
     }
 </script>
