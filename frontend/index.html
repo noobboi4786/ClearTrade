@@ -284,6 +284,13 @@
     }
     .deck-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 
+    .currency-pick {
+      display: inline-flex; align-items: center; gap: 7px; padding: 0 6px 0 12px; height: 40px;
+      border: var(--bw) solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); cursor: pointer;
+    }
+    .currency-pick select { border: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; padding: 4px 2px; width: auto; cursor: pointer; box-shadow: none; }
+    .currency-pick select option { background: var(--surface); color: var(--text); }
+
     .stat-chip {
       display: flex; flex-direction: column; justify-content: center;
       padding: 6px 14px;
@@ -440,6 +447,8 @@
       .stat-chip.hide-sm { display: none; }
     }
   </style>
+  <!-- Loaded early: tabs below use it while the page is still being built. -->
+  <script src="/currency.js"></script>
 </head>
 <body>
   <div class="app">
@@ -449,7 +458,7 @@
       <div class="tape" aria-label="Educational disclaimer">
         <div class="tape-track">
           <span>Educational only — not financial advice</span>
-          <span>Virtual $100,000 paper trading — no real money at risk</span>
+          <span>Virtual <span class="tape-virtual">$100,000</span> paper trading — no real money at risk</span>
           <span>Past patterns never guarantee future results</span>
           <span>Always define your stop-loss before you enter</span>
         </div>
@@ -463,6 +472,10 @@
         <div class="deck-right">
           <div class="stat-chip hide-sm"><small>Cash</small><b id="deck-cash">$100,000.00</b></div>
           <div class="stat-chip" id="deck-equity-chip"><small>Portfolio</small><b id="deck-equity">$100,000.00</b></div>
+          <label class="currency-pick" title="Show every amount in this currency">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 6v12M9 9h4.5a2 2 0 0 1 0 4h-3a2 2 0 0 0 0 4H15"></path></svg>
+            <select id="currency-select" aria-label="Display currency" onchange="CT_FX.set(this.value)"></select>
+          </label>
           <button class="btn" onclick="openThemeStudio()" title="Change the look of ClearTrade">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.5"></circle><circle cx="17.5" cy="10.5" r="1.5"></circle><circle cx="8.5" cy="7.5" r="1.5"></circle><circle cx="6.5" cy="12.5" r="1.5"></circle><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.5-.7 1.5-1.5 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.8.7-1.5 1.5-1.5H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.8-10-8.8z"></path></svg>
             <span id="theme-label">Themes</span>
@@ -652,6 +665,22 @@
   <script>
     // Shared state and helpers. Tab-specific code lives in each tab's own file.
     let appState = null;
+
+    /* ---------------------------------------------------------------------
+     * Currency picker in the top bar (the conversion itself lives in /currency.js)
+     * -------------------------------------------------------------------*/
+    function buildCurrencySelect() {
+      const sel = document.getElementById("currency-select");
+      sel.innerHTML = CT_FX.LIST.map(([c, name]) => `<option value="${c}">${c} — ${name}</option>`).join("");
+      sel.value = CT_FX.code;
+    }
+    // Everything on the page that names the currency: symbols in labels, the picker, the banner text.
+    function updateCurrencyLabels() {
+      document.querySelectorAll(".cur-sym").forEach(el => { el.textContent = CT_FX.symbol(); });
+      document.querySelectorAll(".tape-virtual").forEach(el => { el.textContent = CT_FX.fmt(100000, 0); });
+      const sel = document.getElementById("currency-select");
+      if (sel && sel.value !== CT_FX.code) sel.value = CT_FX.code;
+    }
 
     /* ---------------------------------------------------------------------
      * Themes
@@ -860,8 +889,14 @@
       buildThemeGrid();
       const res = await fetch("/api/state");
       appState = await res.json();
-      document.getElementById("order-sl").value = (PRICES[activeSymbol] * 0.975).toFixed(2);
-      document.getElementById("order-tp").value = (PRICES[activeSymbol] * 1.05).toFixed(2);
+      // Only wait for exchange rates when the learner uses a non-dollar currency.
+      if (CT_FX.chosen !== "USD") await CT_FX.load(); else CT_FX.load();
+      buildCurrencySelect();
+      const startPx = CT_FX.fromUsd(PRICES[activeSymbol]);
+      document.getElementById("order-price").value = startPx.toFixed(2);
+      document.getElementById("order-sl").value = (startPx * 0.975).toFixed(2);
+      document.getElementById("order-tp").value = (startPx * 1.05).toFixed(2);
+      updateCurrencyLabels();
       updateRiskPreview();
       renderTradingView(activeSymbol);
       renderAll();

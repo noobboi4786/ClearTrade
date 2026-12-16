@@ -42,7 +42,7 @@ GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 # Every /api request must carry the user's Supabase access token. We ask Supabase who the token
 # belongs to, and keep that person's data in their own row of public.user_state.
 # If Supabase is not configured (local development), there is one shared local file instead.
-PUBLIC_API = {"/api/config", "/api/quotes", "/api/candles"}
+PUBLIC_API = {"/api/config", "/api/candles"}
 _current_user: ContextVar = ContextVar("current_user", default=None)
 _token_cache: dict = {}
 TOKEN_TTL_SECONDS = 60
@@ -1155,6 +1155,14 @@ def serve_auth_js():
     return Response(path.read_text(encoding="utf-8"), media_type="application/javascript")
 
 
+@app.get("/currency.js")
+def serve_currency_js():
+    path = FRONTEND_DIR / "currency.js"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="currency.js not found")
+    return Response(path.read_text(encoding="utf-8"), media_type="application/javascript")
+
+
 @app.get("/favicon.svg")
 @app.get("/favicon.ico")
 def serve_favicon():
@@ -1221,21 +1229,86 @@ def get_candles():
     return CANDLE_PATTERNS
 
 
+# --- Currencies --------------------------------------------------------------
+# The paper account is kept in US dollars. The browser shows amounts in the
+# learner's chosen currency, and non-dollar markets are converted to dollars here
+# so stored prices, stop-losses and the automatic SL/TP check all agree.
+FX_CODES = [
+    "EUR", "GBP", "INR", "JPY", "CAD", "AUD", "NZD", "CHF", "CNY", "HKD", "SGD", "KRW", "TWD",
+    "THB", "MYR", "IDR", "PHP", "AED", "SAR", "ILS", "TRY", "ZAR", "BRL", "MXN", "SEK", "NOK",
+    "DKK", "PLN", "CZK", "HUF",
+]
+# Only used to fill the currency list when live rates can't be fetched at all.
+_FX_FALLBACK = {
+    "USD": 1.0, "EUR": 0.92, "GBP": 0.79, "INR": 83.5, "JPY": 150.0, "CAD": 1.36, "AUD": 1.52, "NZD": 1.65,
+    "CHF": 0.88, "CNY": 7.2, "HKD": 7.8, "SGD": 1.34, "KRW": 1330.0, "TWD": 31.5, "THB": 35.5, "MYR": 4.7,
+    "IDR": 15700.0, "PHP": 56.0, "AED": 3.67, "SAR": 3.75, "ILS": 3.7, "TRY": 32.0, "ZAR": 18.5, "BRL": 5.0,
+    "MXN": 17.0, "SEK": 10.5, "NOK": 10.6, "DKK": 6.9, "PLN": 4.0, "CZK": 23.0, "HUF": 360.0,
+}
+_SUBUNITS = {"GBp": ("GBP", 100), "GBX": ("GBP", 100), "ZAc": ("ZAR", 100), "ZAC": ("ZAR", 100), "ILA": ("ILS", 100)}
+FX_TTL_SECONDS = 3600
+_fx_cache: dict = {"at": 0.0, "rates": dict(_FX_FALLBACK), "live": False, "as_of": None}
+_fx_lock = threading.Lock()
+
+
+def _fetch_fx(code: str):
+    try:
+        resp = httpx.get(
+            f"https://query1.finance.yahoo.com/v8/finance/chart/USD{code}=X",
+            params={"interval": "1d", "range": "1d"},
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=6.0,
+        )
+        resp.raise_for_status()
+        rate = float(resp.json()["chart"]["result"][0]["meta"]["regularMarketPrice"])
+        return code, rate if rate > 0 else None
+    except Exception:
+        return code, None
+
+
+def get_fx_rates() -> dict:
+    """Units of each currency per 1 US dollar, refreshed hourly. 'live' is False until a refresh has worked."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    with _fx_lock:
+        now = time.time()
+        if now - _fx_cache["at"] < FX_TTL_SECONDS:
+            return _fx_cache
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            fresh = {c: r for c, r in pool.map(_fetch_fx, FX_CODES) if r}
+        if len(fresh) >= len(FX_CODES) // 2:
+            _fx_cache.update(rates={**_fx_cache["rates"], **fresh, "USD": 1.0}, live=True,
+                             as_of=datetime.now(timezone.utc).isoformat(), at=now)
+        else:
+            _fx_cache["at"] = now - FX_TTL_SECONDS + 120   # try again in two minutes
+        return _fx_cache
+
+
+threading.Thread(target=get_fx_rates, daemon=True).start()   # warm the cache so the first request isn't slow
+
+
+def _to_usd(price: float, currency: str):
+    """Convert a market price to dollars; None if the currency is unknown or no live rate is available."""
+    if currency == "USD":
+        return price
+    base, divisor = _SUBUNITS.get(currency, (currency, 1))
+    if base == "USD":
+        return price / divisor
+    cache = get_fx_rates()
+    rate = cache["rates"].get(base) if cache["live"] and base in FX_CODES else None
+    return price / divisor / rate if rate else None
+
+
+@app.get("/api/fx")
+def fx_rates():
+    cache = get_fx_rates()
+    return {"base": "USD", "rates": cache["rates"], "live": cache["live"], "as_of": cache["as_of"]}
+
+
 # --- Live quotes -----------------------------------------------------------
 # The dashboard symbols are TradingView-style ("NASDAQ:AAPL"). Prices come from
 # Yahoo Finance's public chart endpoint and are cached briefly so many page
 # refreshes don't hammer it.
-QUOTE_SYMBOLS = [
-    "NASDAQ:AAPL", "NASDAQ:MSFT", "NASDAQ:GOOGL", "NASDAQ:AMZN", "NASDAQ:META", "NASDAQ:TSLA",
-    "NYSE:SPY", "NASDAQ:QQQ", "NYSE:DIA", "NYSE:IWM",
-    "NASDAQ:NVDA", "NASDAQ:AMD", "NASDAQ:AVGO", "NYSE:CRM",
-    "NYSE:JPM", "NYSE:V", "NYSE:WMT", "NASDAQ:COST",
-    "COINBASE:BTCUSD", "COINBASE:ETHUSD", "AMEX:GLD", "AMEX:USO",
-]
-QUOTE_TTL_SECONDS = 15
-_quote_cache: dict = {"at": 0.0, "prices": {}, "as_of": None}
-
-
 # Yahoo exchange code -> (TradingView prefix, Yahoo ticker suffix). Exchanges that
 # TradingView shares between several Yahoo markets (e.g. Euronext) are left out
 # unless the mapping back is unambiguous.
@@ -1304,7 +1377,8 @@ def _fetch_quote(symbol: str):
 
 
 def _fetch_quote_info(symbol: str):
-    """(symbol, price, currency); price is None when the lookup fails."""
+    """(symbol, price in US dollars, the currency the market quotes in).
+    The price is None when the lookup fails or the currency can't be converted."""
     try:
         resp = httpx.get(
             f"https://query1.finance.yahoo.com/v8/finance/chart/{quote(_yahoo_ticker(symbol), safe='')}",
@@ -1314,28 +1388,11 @@ def _fetch_quote_info(symbol: str):
         )
         resp.raise_for_status()
         meta = resp.json()["chart"]["result"][0]["meta"]
-        return symbol, round(float(meta["regularMarketPrice"]), 2), meta.get("currency")
+        native = meta.get("currency") or "USD"
+        usd = _to_usd(float(meta["regularMarketPrice"]), native)
+        return symbol, (round(usd, 4) if usd else None), native
     except Exception:
         return symbol, None, None
-
-
-@app.get("/api/quotes")
-def get_quotes():
-    import time
-    from concurrent.futures import ThreadPoolExecutor
-
-    now = time.time()
-    if _quote_cache["prices"] and now - _quote_cache["at"] < QUOTE_TTL_SECONDS:
-        return {"prices": _quote_cache["prices"], "as_of": _quote_cache["as_of"], "cached": True}
-
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        results = list(pool.map(_fetch_quote, QUOTE_SYMBOLS))
-    fresh = {sym: px for sym, px in results if px}
-    if fresh:
-        # Keep the last known price for any symbol that failed this round.
-        merged = {**_quote_cache["prices"], **fresh}
-        _quote_cache.update(at=now, prices=merged, as_of=datetime.now(timezone.utc).isoformat())
-    return {"prices": _quote_cache["prices"], "as_of": _quote_cache["as_of"], "cached": False}
 
 
 @app.get("/api/search")
@@ -1501,15 +1558,15 @@ def _place_order(order: OrderPayload) -> dict:
         pos = positions.get(symbol, {"shares": 0.0, "avg_cost": 0.0, "stop_loss": None, "take_profit": None})
         new_shares = round(pos["shares"] + order.quantity, 4)
         new_cost = (
-            round(((pos["shares"] * pos["avg_cost"]) + total_value) / new_shares, 2)
+            round(((pos["shares"] * pos["avg_cost"]) + total_value) / new_shares, 4)
             if new_shares > 0
             else 0.0
         )
         positions[symbol] = {
             "shares": new_shares,
             "avg_cost": new_cost,
-            "stop_loss": round(order.stop_loss, 2) if order.stop_loss is not None else pos.get("stop_loss"),
-            "take_profit": round(order.take_profit, 2) if order.take_profit is not None else pos.get("take_profit"),
+            "stop_loss": round(order.stop_loss, 4) if order.stop_loss is not None else pos.get("stop_loss"),
+            "take_profit": round(order.take_profit, 4) if order.take_profit is not None else pos.get("take_profit"),
         }
     else:
         pos = positions.get(symbol)
@@ -1527,10 +1584,10 @@ def _place_order(order: OrderPayload) -> dict:
         "symbol": symbol,
         "side": order.side,
         "quantity": order.quantity,
-        "price": round(order.price, 2),
+        "price": round(order.price, 4),
         "total": total_value,
-        "stop_loss": round(order.stop_loss, 2) if order.stop_loss is not None else None,
-        "take_profit": round(order.take_profit, 2) if order.take_profit is not None else None,
+        "stop_loss": round(order.stop_loss, 4) if order.stop_loss is not None else None,
+        "take_profit": round(order.take_profit, 4) if order.take_profit is not None else None,
         "trigger_reason": (order.trigger_reason or "").strip() or "Manual Order",
         "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
     }

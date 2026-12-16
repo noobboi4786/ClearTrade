@@ -136,6 +136,7 @@
                 <div class="symbol-select-wrap">
                   <div id="current-symbol" class="mono" style="font-weight:700;">NASDAQ:AAPL</div>
                   <div class="muted" id="quote-status" style="margin-top:2px; font-size:0.72rem;">Loading live price…</div>
+                  <div class="muted" id="chart-conv" style="margin-top:2px; font-size:0.7rem;"></div>
                 </div>
               </div>
             </div>
@@ -190,17 +191,17 @@
                     <input id="order-qty" class="mono" type="number" step="any" min="0.0001" value="10" oninput="updateRiskPreview()" required />
                   </div>
                   <div class="field">
-                    <label for="order-price">Entry Price ($)</label>
+                    <label for="order-price">Entry Price (<span class="cur-sym">$</span>)</label>
                     <input id="order-price" class="mono" type="number" step="0.01" min="0.01" value="238.50" oninput="updateRiskPreview()" required />
                   </div>
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                   <div class="field">
-                    <label for="order-sl" style="color: var(--danger);">Stop-Loss ($) <span class="muted" style="font-weight:400;">(Optional)</span></label>
+                    <label for="order-sl" style="color: var(--danger);">Stop-Loss (<span class="cur-sym">$</span>) <span class="muted" style="font-weight:400;">(Optional)</span></label>
                     <input id="order-sl" class="mono" type="number" step="0.01" min="0.01" placeholder="e.g. 232.00" oninput="updateRiskPreview()" />
                   </div>
                   <div class="field">
-                    <label for="order-tp" style="color: var(--success);">Take-Profit ($) <span class="muted" style="font-weight:400;">(Optional)</span></label>
+                    <label for="order-tp" style="color: var(--success);">Take-Profit (<span class="cur-sym">$</span>) <span class="muted" style="font-weight:400;">(Optional)</span></label>
                     <input id="order-tp" class="mono" type="number" step="0.01" min="0.01" placeholder="e.g. 251.50" oninput="updateRiskPreview()" />
                   </div>
                 </div>
@@ -264,18 +265,24 @@
       }
     }
 
-    function priceText(v) {
-      return "$" + Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    }
+    // Prices in PRICES are dollars; these two turn them into what the learner sees.
+    const priceText = v => CT_FX.fmt(v);
+    const money = v => CT_FX.fmtLocal(v);   // for amounts already in the display currency
 
     // The line under the search box: which symbol is on the chart and its price.
     function renderCurrentSymbol(failed) {
       const el = document.getElementById("current-symbol"), st = document.getElementById("quote-status");
       if (!el || !st) return;
+      const conv = document.getElementById("chart-conv");
+      const plan = chartCurrencyPlan(activeSymbol);
+      conv.innerHTML = plan
+        ? `Chart ${chartConvert ? "converted to " + CT_FX.code : "in " + (CURRENCIES[activeSymbol] || "its own currency")} · <a href="#" onclick="toggleChartConvert(); return false;">${chartConvert ? "show original" : "convert to " + CT_FX.code}</a>`
+        : "";
       el.textContent = NAMES[activeSymbol] ? `${activeSymbol} — ${NAMES[activeSymbol]}` : activeSymbol;
       if (PRICES[activeSymbol] && !failed) {
-        const cur = CURRENCIES[activeSymbol] && CURRENCIES[activeSymbol] !== "USD" ? ` ${CURRENCIES[activeSymbol]}` : "";
-        st.textContent = `● ${priceText(PRICES[activeSymbol])}${cur} · live`;
+        const native = CURRENCIES[activeSymbol];
+        const note = native && native !== CT_FX.code ? ` · listed in ${native}` : "";
+        st.textContent = `● ${priceText(PRICES[activeSymbol])} · live${note}`;
         st.style.color = "var(--success)";
       } else {
         st.textContent = "○ Live price unavailable: you can type an entry price";
@@ -294,7 +301,7 @@
       if (!quotesLoaded && got[activeSymbol]) {
         quotesLoaded = true;
         if (!(simChart && getTicketLevels(activeSymbol)?.sl && document.activeElement?.closest?.("#order-card"))) {
-          const px = PRICES[activeSymbol];
+          const px = CT_FX.fromUsd(PRICES[activeSymbol]);
           document.getElementById("order-price").value = px.toFixed(2);
           document.getElementById("order-sl").value = (px * 0.975).toFixed(2);
           document.getElementById("order-tp").value = (px * 1.05).toFixed(2);
@@ -379,6 +386,22 @@
     setInterval(loadQuotes, 30000);
 
     let activeSymbol = "NASDAQ:AAPL";
+
+    // The learner picked another display currency: keep their typed levels (rescaled) and redraw all amounts.
+    CT_FX.onChange((oldCode, oldRate) => {
+      const k = CT_FX.rate() / oldRate;
+      ["order-price", "order-sl", "order-tp"].forEach(id => {
+        const el = document.getElementById(id);
+        const v = parseFloat(el?.value);
+        if (el && !isNaN(v)) el.value = (v * k).toFixed(2);
+      });
+      updateCurrencyLabels();
+      simChart = null;                       // rebuilt around prices in the new currency
+      if (appState) renderAll();
+      renderCurrentSymbol();
+      updateRiskPreview();
+      renderTradingView(activeSymbol);
+    });
     let chartMode = "tradingview"; // "tradingview" or "simulator"
 
     /* ---------------------------------------------------------------------
@@ -389,7 +412,7 @@
      * -------------------------------------------------------------------*/
     let simChart = null;
     let simTool = "auto"; // "auto" | "sl" | "tp"
-    const SIM_PAD = { left: 14, right: 76, top: 16, bottom: 22 };
+    const SIM_PAD = { left: 14, right: 100, top: 16, bottom: 22 };
     const SIM_NAMES = { sl: "Stop-Loss", tp: "Take-Profit" };
 
     function getTicketLevels(symbol) {
@@ -404,7 +427,8 @@
 
     function getPositionLevels(symbol) {
       const pos = appState?.paper_account?.positions?.[symbol];
-      return pos ? { entry: pos.avg_cost, sl: pos.stop_loss, tp: pos.take_profit } : null;
+      const conv = v => (v ? CT_FX.fromUsd(v) : v);
+      return pos ? { entry: conv(pos.avg_cost), sl: conv(pos.stop_loss), tp: conv(pos.take_profit) } : null;
     }
 
     function simYFor(p) {
@@ -434,14 +458,14 @@
     }
 
     function buildSimChart(container, symbol) {
-      const basePrice = PRICES[symbol] || getTicketLevels(symbol)?.entry || 100;
+      const basePrice = (PRICES[symbol] ? CT_FX.fromUsd(PRICES[symbol]) : 0) || getTicketLevels(symbol)?.entry || 100;
 
       container.innerHTML = `
         <div style="width:100%; height:100%; display:flex; flex-direction:column;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:6px 12px; border-bottom:1px solid var(--border); font-size:0.78rem;">
             <div style="display:flex; align-items:center; gap:8px;">
               <strong class="mono">${escapeHtml(symbol)}</strong>
-              <span class="mono" style="color:var(--success); font-weight:700;">$${basePrice.toFixed(2)}</span>
+              <span class="mono" style="color:var(--success); font-weight:700;">${money(basePrice)}</span>
             </div>
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
               <span class="muted">Click chart to set:</span>
@@ -533,7 +557,7 @@
         ctx.moveTo(SIM_PAD.left, y);
         ctx.lineTo(axisX, y);
         ctx.stroke();
-        ctx.fillText("$" + pVal.toFixed(2), axisX + 8, y + 4);
+        ctx.fillText(money(pVal), axisX + 8, y + 4);
       }
 
       const step = plotW / candles.length;
@@ -570,7 +594,7 @@
         ctx.fillRect(axisX + 2, y - 9, SIM_PAD.right - 6, 18);
         ctx.fillStyle = P.bg;
         ctx.font = `700 10px ${P.font}`;
-        ctx.fillText("$" + Number(priceVal).toFixed(2), axisX + 6, y + 3.5);
+        ctx.fillText(money(priceVal), axisX + 6, y + 3.5);
 
         const tagW = ctx.measureText(labelText).width + 12;
         const tagY = y - 18 < SIM_PAD.top - 12 ? y + 3 : y - 18;
@@ -591,9 +615,8 @@
         ctx.restore();
       };
 
-      const money = v => "$" + Number(v).toFixed(2);
       if (pos) {
-        const same = (k) => ticket && ticket[k] && Math.abs(ticket[k] - pos[k]) < 0.005;
+        const same = (k) => ticket && ticket[k] && Math.abs(ticket[k] - pos[k]) <= Math.abs(pos[k]) * 0.001;
         if (pos.entry && !same("entry")) drawLine(pos.entry, `POSITION ENTRY ${money(pos.entry)}`, P.entry, { dashed: true, thin: true, alpha: 0.7 });
         if (pos.tp && !same("tp")) drawLine(pos.tp, `POSITION TP ${money(pos.tp)}`, P.up, { dashed: true, thin: true, alpha: 0.7 });
         if (pos.sl && !same("sl")) drawLine(pos.sl, `POSITION SL ${money(pos.sl)}`, P.down, { dashed: true, thin: true, alpha: 0.7 });
@@ -621,7 +644,7 @@
         ctx.fillRect(axisX + 2, y - 9, SIM_PAD.right - 6, 18);
         ctx.fillStyle = "#ffffff";
         ctx.font = `700 10px ${P.font}`;
-        ctx.fillText("$" + hoverPrice.toFixed(2), axisX + 6, y + 3.5);
+        ctx.fillText(money(hoverPrice), axisX + 6, y + 3.5);
 
         const hit = simHit(sc.hoverY);
         const entry = ticket?.entry ?? sc.basePrice;
@@ -664,17 +687,17 @@
       if (!t) {
         // The ticket is pointed at a different symbol: bring it to the chart's symbol first.
         document.getElementById("order-symbol").value = sc.symbol;
-        if (PRICES[sc.symbol]) document.getElementById("order-price").value = PRICES[sc.symbol].toFixed(2);
+        if (PRICES[sc.symbol]) document.getElementById("order-price").value = CT_FX.fromUsd(PRICES[sc.symbol]).toFixed(2);
         t = getTicketLevels(sc.symbol);
       }
       const entry = t.entry ?? sc.basePrice;
       let price = Math.round(rawPrice * 100) / 100;
       if (kind === "sl" && price >= entry) {
-        if (!clamp) { showToast(`Stop-Loss must be below your entry ($${entry.toFixed(2)}).`); return false; }
+        if (!clamp) { showToast(`Stop-Loss must be below your entry (${money(entry)}).`); return false; }
         price = Math.round((entry - 0.01) * 100) / 100;
       }
       if (kind === "tp" && price <= entry) {
-        if (!clamp) { showToast(`Take-Profit must be above your entry ($${entry.toFixed(2)}).`); return false; }
+        if (!clamp) { showToast(`Take-Profit must be above your entry (${money(entry)}).`); return false; }
         price = Math.round((entry + 0.01) * 100) / 100;
       }
       if (price <= 0) return false;
@@ -770,6 +793,36 @@
       renderTradingView(activeSymbol);
     }
 
+    /* ---------------------------------------------------------------------
+     * TradingView in the display currency. TradingView can multiply a symbol by a
+     * currency pair ("NASDAQ:AAPL*FX_IDC:USDINR"), which re-prices the whole chart.
+     * We need to know the market's own currency first, so this waits for the quote.
+     * -------------------------------------------------------------------*/
+    const SUBUNIT = { GBp: ["GBP", 100], GBX: ["GBP", 100], ZAc: ["ZAR", 100], ZAC: ["ZAR", 100], ILA: ["ILS", 100] };
+    let chartConvert = localStorage.getItem("cleartrade_chart_convert") !== "0";
+
+    function chartCurrencyPlan(symbol) {
+      const native = CURRENCIES[symbol];
+      if (!native) return null;
+      const [base, divisor] = SUBUNIT[native] || [native, 1];
+      const target = CT_FX.code;
+      if (base === target && divisor === 1) return null;
+      return { base, divisor, target };
+    }
+
+    function tvSymbolFor(symbol) {
+      const plan = chartConvert ? chartCurrencyPlan(symbol) : null;
+      if (!plan) return symbol;
+      return symbol + (plan.base === plan.target ? "" : `*FX_IDC:${plan.base}${plan.target}`) + (plan.divisor > 1 ? `/${plan.divisor}` : "");
+    }
+
+    function toggleChartConvert() {
+      chartConvert = !chartConvert;
+      localStorage.setItem("cleartrade_chart_convert", chartConvert ? "1" : "0");
+      renderCurrentSymbol();
+      if (chartMode === "tradingview") renderTradingView(activeSymbol);
+    }
+
     function renderTradingView(symbol) {
       const container = document.getElementById("tv-container");
       if (!container) return;
@@ -790,7 +843,7 @@
       simChart = null;
       container.innerHTML = `
         <tv-advanced-chart
-          symbol="${escapeHtml(symbol)}"
+          symbol="${escapeHtml(tvSymbolFor(symbol))}"
           interval="60"
           timezone="Etc/UTC"
           theme="${themeInfo().dark ? 'dark' : 'light'}"
@@ -823,9 +876,9 @@
         return;
       }
       const pills = lv => `
-        ${lv.entry ? `<span class="lvl-pill lvl-entry">Entry $${Number(lv.entry).toFixed(2)}</span>` : ""}
-        ${lv.tp ? `<span class="lvl-pill lvl-tp">TP $${Number(lv.tp).toFixed(2)}</span>` : ""}
-        ${lv.sl ? `<span class="lvl-pill lvl-sl">SL $${Number(lv.sl).toFixed(2)}</span>` : ""}`;
+        ${lv.entry ? `<span class="lvl-pill lvl-entry">Entry ${money(lv.entry)}</span>` : ""}
+        ${lv.tp ? `<span class="lvl-pill lvl-tp">TP ${money(lv.tp)}</span>` : ""}
+        ${lv.sl ? `<span class="lvl-pill lvl-sl">SL ${money(lv.sl)}</span>` : ""}`;
       el.innerHTML = [
         pos ? `<span class="muted" style="font-weight:700;">Open Position:</span>${pills(pos)}` : "",
         ticket ? `<span class="muted" style="font-weight:700;">Ticket Preview:</span>${pills(ticket)}` : "",
@@ -862,11 +915,11 @@
         return;
       }
 
-      const equity = portfolioValue();
+      const equity = CT_FX.fromUsd(portfolioValue());
       const risk = sl > 0 && sl < entry ? (entry - sl) * qty : null;
       const reward = tp > entry ? (tp - entry) * qty : null;
       const pct = risk !== null ? (risk / equity) * 100 : null;
-      const cash = appState?.paper_account?.cash;
+      const cash = appState?.paper_account?.cash !== undefined ? CT_FX.fromUsd(appState.paper_account.cash) : undefined;
 
       const warnings = [];
       if (isNaN(sl)) warnings.push("No stop-loss: the whole position is at risk.");
@@ -876,8 +929,8 @@
       if (cash !== undefined && qty * entry > cash) warnings.push("This buy costs more than your cash.");
 
       box.innerHTML = `
-        ${risk !== null ? `<span>Risk: <strong class="mono" style="color:var(--danger);">-$${risk.toFixed(2)}</strong> (${pct.toFixed(2)}%)</span>` : ""}
-        ${reward !== null ? `<span>Reward: <strong class="mono" style="color:var(--success);">+$${reward.toFixed(2)}</strong></span>` : ""}
+        ${risk !== null ? `<span>Risk: <strong class="mono" style="color:var(--danger);">-${money(risk)}</strong> (${pct.toFixed(2)}%)</span>` : ""}
+        ${reward !== null ? `<span>Reward: <strong class="mono" style="color:var(--success);">+${money(reward)}</strong></span>` : ""}
         ${risk !== null && reward !== null ? `<span>R:R <strong class="mono">1 : ${(reward / risk).toFixed(2)}</strong></span>` : ""}
         ${warnings.map(w => `<span class="rr-warn">⚠ ${w}</span>`).join("")}
       `;
@@ -898,8 +951,8 @@
       }
       const symbol = document.getElementById("order-symbol").value.trim().toUpperCase();
       const step = symbol.startsWith("COINBASE:") ? 10000 : 1; // crypto allows fractions
-      const byRisk = (portfolioValue() * pct / 100) / (entry - sl);
-      const cash = appState?.paper_account?.cash ?? 100000;
+      const byRisk = (CT_FX.fromUsd(portfolioValue()) * pct / 100) / (entry - sl);
+      const cash = CT_FX.fromUsd(appState?.paper_account?.cash ?? 100000);
       const qty = Math.floor(Math.min(byRisk, cash / entry, 100000) * step) / step;
       if (!(qty > 0)) {
         note.textContent = "Even the smallest order is over this limit. Raise the risk % or move the stop-loss closer.";
@@ -907,7 +960,7 @@
       }
       document.getElementById("order-qty").value = qty;
       const limited = qty < Math.floor(byRisk * step) / step;
-      note.textContent = `Quantity set to ${qty}: a stop-loss hit would lose about $${((entry - sl) * qty).toFixed(2)}.` +
+      note.textContent = `Quantity set to ${qty}: a stop-loss hit would lose about ${money((entry - sl) * qty)}.` +
         (limited ? " Limited by your available cash." : "");
       updateRiskPreview();
     }
@@ -928,7 +981,7 @@
         renderAll();
         renderTradingView(activeSymbol);
         showToast(data.triggered.map(t =>
-          `${t.reason.replace(" Triggered", "")} hit: sold ${t.symbol} at $${t.price.toFixed(2)} (${t.pnl >= 0 ? "+" : "-"}$${Math.abs(t.pnl).toFixed(2)})`
+          `${t.reason.replace(" Triggered", "")} hit: sold ${t.symbol} at ${CT_FX.fmt(t.price)} (${t.pnl >= 0 ? "+" : "-"}${CT_FX.fmt(Math.abs(t.pnl))})`
         ).join(" · "));
       } catch (e) {
         /* offline: try again on the next refresh */
@@ -970,7 +1023,7 @@
       renderAll();
       renderTradingView(activeSymbol);
       const sign = pnl >= 0 ? "+" : "-";
-      showToast(`${targetType === "SL" ? "Stop-Loss" : "Take-Profit"} hit at $${triggerPrice.toFixed(2)} (${sign}$${Math.abs(pnl).toFixed(2)})`);
+      showToast(`${targetType === "SL" ? "Stop-Loss" : "Take-Profit"} hit at ${CT_FX.fmt(triggerPrice)} (${sign}${CT_FX.fmt(Math.abs(pnl))})`);
     }
 
     async function changeSymbol(symbol) {
@@ -979,14 +1032,13 @@
       activeSymbol = symbol;
       document.getElementById("order-symbol").value = symbol;
       renderCurrentSymbol();
-      renderTradingView(symbol);
-      // Get the latest price before filling the ticket.
+      // Get the latest price first: it tells us the market's currency, which the chart needs.
       const got = await fetchPrices([symbol]);
       if (activeSymbol !== symbol) return;   // the user already moved on
       renderCurrentSymbol(!got[symbol]);
       if (!got[symbol]) showToast(`Couldn't find a live price for ${symbol}. You can still type an entry price.`);
       if (got[symbol]) {
-        const px = PRICES[symbol];
+        const px = CT_FX.fromUsd(PRICES[symbol]);
         document.getElementById("order-price").value = px.toFixed(2);
         document.getElementById("order-sl").value = (px * 0.975).toFixed(2);
         document.getElementById("order-tp").value = (px * 1.05).toFixed(2);
@@ -995,6 +1047,9 @@
       renderTradingView(symbol);
     }
 
+    // What the learner typed (in their currency) as dollars for the server, without float noise.
+    const usdOf = v => Number(CT_FX.toUsd(parseFloat(v)).toFixed(6));
+
     async function executeOrder(side) {
       const slRaw = document.getElementById("order-sl").value;
       const tpRaw = document.getElementById("order-tp").value;
@@ -1002,9 +1057,9 @@
         symbol: document.getElementById("order-symbol").value.trim(),
         side,
         quantity: parseFloat(document.getElementById("order-qty").value),
-        price: parseFloat(document.getElementById("order-price").value),
-        stop_loss: slRaw ? parseFloat(slRaw) : null,
-        take_profit: tpRaw ? parseFloat(tpRaw) : null,
+        price: usdOf(document.getElementById("order-price").value),
+        stop_loss: slRaw ? usdOf(slRaw) : null,
+        take_profit: tpRaw ? usdOf(tpRaw) : null,
       };
       const res = await fetch("/api/orders", {
         method: "POST",
@@ -1031,12 +1086,12 @@
         posValue += pos.shares * px;
       }
       const totalEquity = acct.cash + posValue;
-      document.getElementById("cash-display").textContent = `$${acct.cash.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-      document.getElementById("equity-display").textContent = `$${totalEquity.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      document.getElementById("cash-display").textContent = CT_FX.fmt(acct.cash);
+      document.getElementById("equity-display").textContent = CT_FX.fmt(totalEquity);
       document.getElementById("pos-summary").textContent = posEntries.length ? `${posEntries.length} open position(s)` : "No open positions";
 
       // Mirror the balances into the top deck bar, tinted by profit/loss vs. the $100k start.
-      const fmt = v => "$" + v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const fmt = v => CT_FX.fmt(v);
       document.getElementById("deck-cash").textContent = fmt(acct.cash);
       document.getElementById("deck-equity").textContent = fmt(totalEquity);
       const chip = document.getElementById("deck-equity-chip");

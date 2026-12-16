@@ -22,10 +22,7 @@
             <form onsubmit="event.preventDefault();" oninput="renderSip()">
               <div class="field">
                 <label for="sip-currency">Currency</label>
-                <select id="sip-currency">
-                  <option value="USD">US dollar ($)</option>
-                  <option value="INR">Indian rupee (₹)</option>
-                </select>
+                <select id="sip-currency"></select>
               </div>
               <div class="field">
                 <label for="sip-amount">Monthly investment</label>
@@ -76,7 +73,7 @@
       }
 
       const currency = document.getElementById("sip-currency").value;
-      const money = v => new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US",
+      const money = v => new Intl.NumberFormat(CT_FX.localeOf(currency),
         { style: "currency", currency, maximumFractionDigits: 0 }).format(v);
       const invested = amount * years * 12;
 
@@ -99,6 +96,14 @@
         }).join("")
       }</tbody></table>`;
     }
+
+    // Every supported currency; it starts on the platform currency and follows it when that changes.
+    (function setupSipCurrency() {
+      const sel = document.getElementById("sip-currency");
+      sel.innerHTML = CT_FX.LIST.map(([c, name]) => `<option value="${c}">${name} (${c})</option>`).join("");
+      sel.value = CT_FX.code;
+      CT_FX.onChange(() => { sel.value = CT_FX.code; renderSip(); });
+    })();
 
     renderSip();
 </script>
