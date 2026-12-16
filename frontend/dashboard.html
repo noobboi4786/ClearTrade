@@ -134,41 +134,8 @@
                   <div id="symbol-search-results" class="search-results" hidden></div>
                 </div>
                 <div class="symbol-select-wrap">
-                  <select id="chart-symbol-select" aria-label="Select Practice Instrument" onchange="changeSymbol(this.value)">
-                    <optgroup label="Mega-Cap Tech">
-                      <option value="NASDAQ:AAPL">NASDAQ:AAPL — Apple ($238.50)</option>
-                      <option value="NASDAQ:MSFT">NASDAQ:MSFT — Microsoft ($442.20)</option>
-                      <option value="NASDAQ:GOOGL">NASDAQ:GOOGL — Alphabet ($186.40)</option>
-                      <option value="NASDAQ:AMZN">NASDAQ:AMZN — Amazon ($212.75)</option>
-                      <option value="NASDAQ:META">NASDAQ:META — Meta ($592.10)</option>
-                      <option value="NASDAQ:TSLA">NASDAQ:TSLA — Tesla ($348.90)</option>
-                    </optgroup>
-                    <optgroup label="Index ETFs">
-                      <option value="NYSE:SPY">NYSE:SPY — S&amp;P 500 ETF ($596.40)</option>
-                      <option value="NASDAQ:QQQ">NASDAQ:QQQ — Nasdaq-100 ETF ($512.80)</option>
-                      <option value="NYSE:DIA">NYSE:DIA — Dow Jones ETF ($442.60)</option>
-                      <option value="NYSE:IWM">NYSE:IWM — Russell 2000 ETF ($234.15)</option>
-                    </optgroup>
-                    <optgroup label="Semiconductors &amp; Cloud">
-                      <option value="NASDAQ:NVDA">NASDAQ:NVDA — NVIDIA ($141.80)</option>
-                      <option value="NASDAQ:AMD">NASDAQ:AMD — AMD ($142.30)</option>
-                      <option value="NASDAQ:AVGO">NASDAQ:AVGO — Broadcom ($176.90)</option>
-                      <option value="NYSE:CRM">NYSE:CRM — Salesforce ($334.50)</option>
-                    </optgroup>
-                    <optgroup label="Finance &amp; Consumer">
-                      <option value="NYSE:JPM">NYSE:JPM — JPMorgan ($244.80)</option>
-                      <option value="NYSE:V">NYSE:V — Visa ($312.40)</option>
-                      <option value="NYSE:WMT">NYSE:WMT — Walmart ($91.60)</option>
-                      <option value="NASDAQ:COST">NASDAQ:COST — Costco ($962.00)</option>
-                    </optgroup>
-                    <optgroup label="Crypto &amp; Commodities">
-                      <option value="COINBASE:BTCUSD">COINBASE:BTCUSD — Bitcoin ($96,450.00)</option>
-                      <option value="COINBASE:ETHUSD">COINBASE:ETHUSD — Ethereum ($3,620.00)</option>
-                      <option value="AMEX:GLD">AMEX:GLD — Gold ETF ($246.30)</option>
-                      <option value="AMEX:USO">AMEX:USO — Crude Oil ETF ($72.40)</option>
-                    </optgroup>
-                  </select>
-                  <div class="muted" id="quote-status" style="margin-top:4px; font-size:0.7rem;">Loading live prices…</div>
+                  <div id="current-symbol" class="mono" style="font-weight:700;">NASDAQ:AAPL</div>
+                  <div class="muted" id="quote-status" style="margin-top:2px; font-size:0.72rem;">Loading live price…</div>
                 </div>
               </div>
             </div>
@@ -215,7 +182,7 @@
                 <div class="field">
                   <label for="order-symbol">Symbol</label>
                   <input id="order-symbol" class="mono" value="NASDAQ:AAPL" required
-                         onchange="ensureSymbolOption(this.value.trim().toUpperCase()); changeSymbol(this.value)" />
+                         onchange="changeSymbol(this.value)" />
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                   <div class="field">
@@ -276,85 +243,11 @@
       </section>
 
 <script>
-    const PRICES = {
-      // Mega-Cap Tech
-      "NASDAQ:AAPL": 238.50,
-      "NASDAQ:MSFT": 442.20,
-      "NASDAQ:GOOGL": 186.40,
-      "NASDAQ:AMZN": 212.75,
-      "NASDAQ:META": 592.10,
-      "NASDAQ:TSLA": 348.90,
-      // Index ETFs
-      "NYSE:SPY": 596.40,
-      "NASDAQ:QQQ": 512.80,
-      "NYSE:DIA": 442.60,
-      "NYSE:IWM": 234.15,
-      // Semiconductors & Cloud
-      "NASDAQ:NVDA": 141.80,
-      "NASDAQ:AMD": 142.30,
-      "NASDAQ:AVGO": 176.90,
-      "NYSE:CRM": 334.50,
-      // Finance & Consumer
-      "NYSE:JPM": 244.80,
-      "NYSE:V": 312.40,
-      "NYSE:WMT": 91.60,
-      "NASDAQ:COST": 962.00,
-      // Crypto & Commodities
-      "COINBASE:BTCUSD": 96450.00,
-      "COINBASE:ETHUSD": 3620.00,
-      "AMEX:GLD": 246.30,
-      "AMEX:USO": 72.40,
-    };
-
-    /* ---------------------------------------------------------------------
-     * Live quotes: the numbers above are only a fallback. /api/quotes returns
-     * current prices; we refresh the dropdown labels and PRICES every 30s.
-     * -------------------------------------------------------------------*/
-    let quotesLoaded = false;
-    async function loadQuotes() {
-      let data;
-      try {
-        const res = await fetch("/api/quotes");
-        if (!res.ok) throw new Error("quotes " + res.status);
-        data = await res.json();
-      } catch (e) {
-        setQuoteStatus(false);
-        return;
-      }
-      const live = data.prices || {};
-      if (!Object.keys(live).length) { setQuoteStatus(false); return; }
-      Object.assign(PRICES, live);
-      await loadExtraQuotes();
-
-      const fmt = v => "$" + Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      document.querySelectorAll("#chart-symbol-select option").forEach(opt => {
-        if (live[opt.value]) opt.textContent = opt.textContent.replace(/\(\$[^)]*\)/, `(${fmt(live[opt.value])})`);
-      });
-      setQuoteStatus(true, data.as_of);
-
-      // First live load: re-seed the ticket and practice chart around the real price.
-      if (!quotesLoaded) {
-        quotesLoaded = true;
-        if (PRICES[activeSymbol] && !(simChart && getTicketLevels(activeSymbol)?.sl && document.activeElement?.closest?.("#order-card"))) {
-          const px = PRICES[activeSymbol];
-          document.getElementById("order-price").value = px.toFixed(2);
-          document.getElementById("order-sl").value = (px * 0.975).toFixed(2);
-          document.getElementById("order-tp").value = (px * 1.05).toFixed(2);
-          updateRiskPreview();
-          renderTradingView(activeSymbol);
-        }
-      }
-      if (appState) renderAccountSummary();
-      checkLevels();
-    }
-
-    /* ---------------------------------------------------------------------
-     * Any-symbol support: symbols outside the built-in list (found with the
-     * search box, typed in the ticket, or held as positions) are priced by
-     * /api/quote, which looks up any market.
-     * -------------------------------------------------------------------*/
+    // Latest known price per symbol. Only the starting symbol has a fallback;
+    // everything else is looked up live through /api/quote.
+    const PRICES = { "NASDAQ:AAPL": 238.50 };
     const CURRENCIES = {};
-    const EXTRA_SYMBOLS = new Set();   // symbols picked from search this session
+    const NAMES = {};   // friendly names of symbols picked from search
 
     async function fetchPrices(symbols) {
       const list = [...new Set(symbols.filter(Boolean))].slice(0, 12);
@@ -371,44 +264,46 @@
       }
     }
 
-    async function loadExtraQuotes() {
-      const held = Object.keys(appState?.paper_account?.positions || {});
-      const wanted = [activeSymbol, ...EXTRA_SYMBOLS, ...held].filter(s => !BUILT_IN.has(s));
-      if (!wanted.length) return;
-      await fetchPrices(wanted);
-      document.querySelectorAll("#chart-symbol-select option[data-extra]").forEach(opt => {
-        if (PRICES[opt.value]) opt.textContent = extraLabel(opt.value, opt.dataset.name);
-      });
-    }
-
     function priceText(v) {
       return "$" + Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
-    function extraLabel(symbol, name) {
-      const cur = CURRENCIES[symbol] && CURRENCIES[symbol] !== "USD" ? ` ${CURRENCIES[symbol]}` : "";
-      return `${symbol} — ${name} (${PRICES[symbol] ? priceText(PRICES[symbol]) + cur : "price loading"})`;
+
+    // The line under the search box: which symbol is on the chart and its price.
+    function renderCurrentSymbol(failed) {
+      const el = document.getElementById("current-symbol"), st = document.getElementById("quote-status");
+      if (!el || !st) return;
+      el.textContent = NAMES[activeSymbol] ? `${activeSymbol} — ${NAMES[activeSymbol]}` : activeSymbol;
+      if (PRICES[activeSymbol] && !failed) {
+        const cur = CURRENCIES[activeSymbol] && CURRENCIES[activeSymbol] !== "USD" ? ` ${CURRENCIES[activeSymbol]}` : "";
+        st.textContent = `● ${priceText(PRICES[activeSymbol])}${cur} · live`;
+        st.style.color = "var(--success)";
+      } else {
+        st.textContent = "○ Live price unavailable: you can type an entry price";
+        st.style.color = "var(--warn)";
+      }
     }
 
-    // Make sure the dropdown has an entry for this symbol, then select it.
-    function ensureSymbolOption(symbol, name) {
-      const sel = document.getElementById("chart-symbol-select");
-      let opt = [...sel.options].find(o => o.value === symbol);
-      if (!opt) {
-        let group = sel.querySelector("optgroup[data-searched]");
-        if (!group) {
-          group = document.createElement("optgroup");
-          group.label = "Searched";
-          group.dataset.searched = "1";
-          sel.insertBefore(group, sel.firstChild);
+    // Refresh prices for the chart symbol and every open position (every 30s).
+    let quotesLoaded = false;
+    async function loadQuotes() {
+      const held = Object.keys(appState?.paper_account?.positions || {});
+      const got = await fetchPrices([activeSymbol, ...held]);
+      renderCurrentSymbol(!got[activeSymbol]);
+
+      // First live load: re-seed the ticket and practice chart around the real price.
+      if (!quotesLoaded && got[activeSymbol]) {
+        quotesLoaded = true;
+        if (!(simChart && getTicketLevels(activeSymbol)?.sl && document.activeElement?.closest?.("#order-card"))) {
+          const px = PRICES[activeSymbol];
+          document.getElementById("order-price").value = px.toFixed(2);
+          document.getElementById("order-sl").value = (px * 0.975).toFixed(2);
+          document.getElementById("order-tp").value = (px * 1.05).toFixed(2);
+          updateRiskPreview();
+          renderTradingView(activeSymbol);
         }
-        opt = document.createElement("option");
-        opt.value = symbol;
-        opt.dataset.extra = "1";
-        opt.dataset.name = name || symbol;
-        opt.textContent = extraLabel(symbol, opt.dataset.name);
-        group.appendChild(opt);
       }
-      sel.value = symbol;
+      if (appState) renderAccountSummary();
+      checkLevels();
     }
 
     /* ---------------------------------------------------------------------
@@ -473,8 +368,7 @@
       if (!hit) return;
       hideSearchResults();
       document.getElementById("symbol-search").value = "";
-      EXTRA_SYMBOLS.add(hit.symbol);
-      ensureSymbolOption(hit.symbol, hit.name);
+      NAMES[hit.symbol] = hit.name;
       await changeSymbol(hit.symbol);
     }
 
@@ -482,20 +376,6 @@
       if (!e.target.closest?.(".symbol-search-wrap")) hideSearchResults();
     });
 
-    function setQuoteStatus(ok, asOf) {
-      const el = document.getElementById("quote-status");
-      if (!el) return;
-      if (ok) {
-        const t = asOf ? new Date(asOf).toLocaleTimeString() : "";
-        el.textContent = `● Live prices · updated ${t}`;
-        el.style.color = "var(--success)";
-      } else {
-        el.textContent = "○ Live prices unavailable — showing last known";
-        el.style.color = "var(--warn)";
-      }
-    }
-
-    const BUILT_IN = new Set(Object.keys(PRICES));
     setInterval(loadQuotes, 30000);
 
     let activeSymbol = "NASDAQ:AAPL";
@@ -924,8 +804,7 @@
       const sym = document.getElementById("order-symbol").value.trim().toUpperCase();
       if (sym && sym !== activeSymbol) {
         activeSymbol = sym;
-        const sel = document.getElementById("chart-symbol-select");
-        if ([...sel.options].some(o => o.value === sym)) sel.value = sym;
+        renderCurrentSymbol();
       }
       chartMode = "simulator";
       updateChartModeButton();
@@ -1099,16 +978,14 @@
       if (!symbol) return;
       activeSymbol = symbol;
       document.getElementById("order-symbol").value = symbol;
-      if (!PRICES[symbol]) {
-        // Not in the built-in list: look the price up before filling the ticket.
-        renderTradingView(symbol);
-        await fetchPrices([symbol]);
-        if (activeSymbol !== symbol) return;   // the user already moved on
-        if (!PRICES[symbol]) showToast(`Couldn't find a live price for ${symbol}. You can still type an entry price.`);
-        const opt = [...document.querySelectorAll("#chart-symbol-select option[data-extra]")].find(o => o.value === symbol);
-        if (opt && PRICES[symbol]) opt.textContent = extraLabel(symbol, opt.dataset.name);
-      }
-      if (PRICES[symbol]) {
+      renderCurrentSymbol();
+      renderTradingView(symbol);
+      // Get the latest price before filling the ticket.
+      const got = await fetchPrices([symbol]);
+      if (activeSymbol !== symbol) return;   // the user already moved on
+      renderCurrentSymbol(!got[symbol]);
+      if (!got[symbol]) showToast(`Couldn't find a live price for ${symbol}. You can still type an entry price.`);
+      if (got[symbol]) {
         const px = PRICES[symbol];
         document.getElementById("order-price").value = px.toFixed(2);
         document.getElementById("order-sl").value = (px * 0.975).toFixed(2);
