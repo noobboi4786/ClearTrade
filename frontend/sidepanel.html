@@ -34,7 +34,7 @@
       color: var(--muted);
       display: flex; flex-direction: column; align-items: center; gap: 4px;
       font-size: 0.64rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
-      font-family: var(--font-mono);
+      font-family: var(--font-mono); text-align: center; line-height: 1.15;
       transition: color 140ms, background 140ms, transform 140ms;
     }
     .nav-btn svg { width: 21px; height: 21px; transition: transform 160ms; }
@@ -114,11 +114,11 @@
           </svg>
           Candles
         </button>
-        <button class="nav-btn" data-view="practice" title="Practice trading" onclick="switchView('practice', this)">
+        <button class="nav-btn" data-view="practice" title="Paper trading" onclick="switchView('practice', this)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4.5"></circle><circle cx="12" cy="12" r="0.8"></circle>
           </svg>
-          Practice
+          Paper trading
         </button>
         <button class="nav-btn" data-view="calculators" title="Calculators" onclick="switchView('calculators', this)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -173,7 +173,7 @@
       dashboard: ["Trading desk", "Dashboard"],
       modules:   ["Your curriculum", "My modules"],
       candles:   ["Chart literacy", "Candle analysis"],
-      practice:  ["Paper money", "Practice trading"],
+      practice:  ["Paper money", "Paper trading"],
       calculators: ["Plan ahead", "Calculators"],
       tutor:     ["Ask anything", "AI tutor"],
       flagged:   ["Quality control", "Flagged responses"],
