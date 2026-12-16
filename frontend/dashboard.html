@@ -21,6 +21,23 @@
     .chart-head .card-title { font-size: 1.25rem; }
     .chart-controls-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .symbol-select-wrap { width: 270px; }
+    .symbol-search-wrap { position: relative; width: 260px; }
+    .symbol-search-wrap input { width: 100%; }
+    .search-results {
+      position: absolute; z-index: 50; top: calc(100% + 4px); left: 0; right: 0; min-width: 300px;
+      max-height: 320px; overflow-y: auto;
+      background: var(--surface); border: var(--bw) solid var(--border-strong); border-radius: var(--radius-sm);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    .search-results button {
+      display: block; width: 100%; text-align: left; padding: 8px 12px; cursor: pointer;
+      background: none; border: 0; border-bottom: var(--bw) solid var(--border); color: var(--text); font: inherit; font-size: 0.8rem;
+    }
+    .search-results button:last-child { border-bottom: 0; }
+    .search-results button:hover, .search-results button.on { background: var(--accent-soft); }
+    .search-results .sr-sym { font-family: var(--font-mono); font-weight: 700; }
+    .search-results .sr-meta { display: block; color: var(--text-secondary); font-size: 0.72rem; margin-top: 1px; }
+    .search-results .sr-empty { padding: 10px 12px; font-size: 0.78rem; color: var(--text-secondary); }
 
     .tv-box {
       height: clamp(440px, 64vh, 660px);
@@ -93,7 +110,7 @@
       .desk-side { position: static; }
     }
     @media (max-width: 640px) {
-      .symbol-select-wrap { width: 100%; }
+      .symbol-select-wrap, .symbol-search-wrap { width: 100%; }
     }
 </style>
 
@@ -110,6 +127,12 @@
                 <button type="button" id="chart-mode-btn" class="btn btn-sm" onclick="toggleChartMode()">
                   Click-to-set SL/TP
                 </button>
+                <div class="symbol-search-wrap">
+                  <input id="symbol-search" type="search" autocomplete="off" spellcheck="false"
+                         placeholder="Search any stock, ETF, crypto, forex…" aria-label="Search for any symbol"
+                         oninput="onSymbolSearchInput(this.value)" onkeydown="onSymbolSearchKey(event)" />
+                  <div id="symbol-search-results" class="search-results" hidden></div>
+                </div>
                 <div class="symbol-select-wrap">
                   <select id="chart-symbol-select" aria-label="Select Practice Instrument" onchange="changeSymbol(this.value)">
                     <optgroup label="Mega-Cap Tech">
@@ -191,7 +214,8 @@
               <form onsubmit="event.preventDefault();">
                 <div class="field">
                   <label for="order-symbol">Symbol</label>
-                  <input id="order-symbol" class="mono" value="NASDAQ:AAPL" required />
+                  <input id="order-symbol" class="mono" value="NASDAQ:AAPL" required
+                         onchange="ensureSymbolOption(this.value.trim().toUpperCase()); changeSymbol(this.value)" />
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                   <div class="field">
@@ -300,6 +324,7 @@
       const live = data.prices || {};
       if (!Object.keys(live).length) { setQuoteStatus(false); return; }
       Object.assign(PRICES, live);
+      await loadExtraQuotes();
 
       const fmt = v => "$" + Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       document.querySelectorAll("#chart-symbol-select option").forEach(opt => {
@@ -323,6 +348,140 @@
       checkLevels();
     }
 
+    /* ---------------------------------------------------------------------
+     * Any-symbol support: symbols outside the built-in list (found with the
+     * search box, typed in the ticket, or held as positions) are priced by
+     * /api/quote, which looks up any market.
+     * -------------------------------------------------------------------*/
+    const CURRENCIES = {};
+    const EXTRA_SYMBOLS = new Set();   // symbols picked from search this session
+
+    async function fetchPrices(symbols) {
+      const list = [...new Set(symbols.filter(Boolean))].slice(0, 12);
+      if (!list.length) return {};
+      try {
+        const res = await fetch("/api/quote?symbols=" + encodeURIComponent(list.join(",")));
+        if (!res.ok) return {};
+        const data = await res.json();
+        Object.assign(PRICES, data.prices || {});
+        Object.assign(CURRENCIES, data.currencies || {});
+        return data.prices || {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    async function loadExtraQuotes() {
+      const held = Object.keys(appState?.paper_account?.positions || {});
+      const wanted = [activeSymbol, ...EXTRA_SYMBOLS, ...held].filter(s => !BUILT_IN.has(s));
+      if (!wanted.length) return;
+      await fetchPrices(wanted);
+      document.querySelectorAll("#chart-symbol-select option[data-extra]").forEach(opt => {
+        if (PRICES[opt.value]) opt.textContent = extraLabel(opt.value, opt.dataset.name);
+      });
+    }
+
+    function priceText(v) {
+      return "$" + Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function extraLabel(symbol, name) {
+      const cur = CURRENCIES[symbol] && CURRENCIES[symbol] !== "USD" ? ` ${CURRENCIES[symbol]}` : "";
+      return `${symbol} — ${name} (${PRICES[symbol] ? priceText(PRICES[symbol]) + cur : "price loading"})`;
+    }
+
+    // Make sure the dropdown has an entry for this symbol, then select it.
+    function ensureSymbolOption(symbol, name) {
+      const sel = document.getElementById("chart-symbol-select");
+      let opt = [...sel.options].find(o => o.value === symbol);
+      if (!opt) {
+        let group = sel.querySelector("optgroup[data-searched]");
+        if (!group) {
+          group = document.createElement("optgroup");
+          group.label = "Searched";
+          group.dataset.searched = "1";
+          sel.insertBefore(group, sel.firstChild);
+        }
+        opt = document.createElement("option");
+        opt.value = symbol;
+        opt.dataset.extra = "1";
+        opt.dataset.name = name || symbol;
+        opt.textContent = extraLabel(symbol, opt.dataset.name);
+        group.appendChild(opt);
+      }
+      sel.value = symbol;
+    }
+
+    /* ---------------------------------------------------------------------
+     * Search box
+     * -------------------------------------------------------------------*/
+    let searchTimer = null, searchSeq = 0, searchHits = [], searchIdx = -1;
+
+    function onSymbolSearchInput(value) {
+      clearTimeout(searchTimer);
+      const q = value.trim();
+      if (!q) { hideSearchResults(); return; }
+      searchTimer = setTimeout(() => runSymbolSearch(q), 300);
+    }
+
+    async function runSymbolSearch(q) {
+      const seq = ++searchSeq;
+      const box = document.getElementById("symbol-search-results");
+      box.hidden = false;
+      box.innerHTML = `<div class="sr-empty">Searching…</div>`;
+      let hits = [], failed = false;
+      try {
+        const res = await fetch("/api/search?q=" + encodeURIComponent(q));
+        if (!res.ok) throw new Error("search " + res.status);
+        hits = (await res.json()).results || [];
+      } catch (e) {
+        failed = true;
+      }
+      if (seq !== searchSeq) return;   // a newer search is already running
+      searchHits = hits;
+      searchIdx = -1;
+      if (failed) { box.innerHTML = `<div class="sr-empty">Search is unavailable right now. Try again in a moment.</div>`; return; }
+      if (!hits.length) { box.innerHTML = `<div class="sr-empty">No matches for “${escapeHtml(q)}”. Try the company name or its ticker.</div>`; return; }
+      box.innerHTML = hits.map((h, i) => `
+        <button type="button" data-i="${i}" onclick="pickSearchHit(${i})">
+          <span class="sr-sym">${escapeHtml(h.symbol)}</span>
+          <span class="sr-meta">${escapeHtml(h.name || "")} · ${escapeHtml(h.type)}${h.exchange ? " · " + escapeHtml(h.exchange) : ""}</span>
+        </button>`).join("");
+    }
+
+    function onSymbolSearchKey(e) {
+      const box = document.getElementById("symbol-search-results");
+      if (e.key === "Escape") { hideSearchResults(); return; }
+      if (box.hidden || !searchHits.length) return;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        searchIdx = (searchIdx + (e.key === "ArrowDown" ? 1 : -1) + searchHits.length) % searchHits.length;
+        box.querySelectorAll("button").forEach((b, i) => b.classList.toggle("on", i === searchIdx));
+        box.querySelectorAll("button")[searchIdx]?.scrollIntoView({ block: "nearest" });
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        pickSearchHit(searchIdx >= 0 ? searchIdx : 0);
+      }
+    }
+
+    function hideSearchResults() {
+      searchSeq++;
+      document.getElementById("symbol-search-results").hidden = true;
+    }
+
+    async function pickSearchHit(i) {
+      const hit = searchHits[i];
+      if (!hit) return;
+      hideSearchResults();
+      document.getElementById("symbol-search").value = "";
+      EXTRA_SYMBOLS.add(hit.symbol);
+      ensureSymbolOption(hit.symbol, hit.name);
+      await changeSymbol(hit.symbol);
+    }
+
+    document.addEventListener("click", e => {
+      if (!e.target.closest?.(".symbol-search-wrap")) hideSearchResults();
+    });
+
     function setQuoteStatus(ok, asOf) {
       const el = document.getElementById("quote-status");
       if (!el) return;
@@ -336,6 +495,7 @@
       }
     }
 
+    const BUILT_IN = new Set(Object.keys(PRICES));
     setInterval(loadQuotes, 30000);
 
     let activeSymbol = "NASDAQ:AAPL";
@@ -934,9 +1094,20 @@
       showToast(`${targetType === "SL" ? "Stop-Loss" : "Take-Profit"} hit at $${triggerPrice.toFixed(2)} (${sign}$${Math.abs(pnl).toFixed(2)})`);
     }
 
-    function changeSymbol(symbol) {
+    async function changeSymbol(symbol) {
+      symbol = symbol.trim().toUpperCase();
+      if (!symbol) return;
       activeSymbol = symbol;
       document.getElementById("order-symbol").value = symbol;
+      if (!PRICES[symbol]) {
+        // Not in the built-in list: look the price up before filling the ticket.
+        renderTradingView(symbol);
+        await fetchPrices([symbol]);
+        if (activeSymbol !== symbol) return;   // the user already moved on
+        if (!PRICES[symbol]) showToast(`Couldn't find a live price for ${symbol}. You can still type an entry price.`);
+        const opt = [...document.querySelectorAll("#chart-symbol-select option[data-extra]")].find(o => o.value === symbol);
+        if (opt && PRICES[symbol]) opt.textContent = extraLabel(symbol, opt.dataset.name);
+      }
       if (PRICES[symbol]) {
         const px = PRICES[symbol];
         document.getElementById("order-price").value = px.toFixed(2);

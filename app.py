@@ -9,6 +9,7 @@ from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal, Optional
+from urllib.parse import quote
 from dotenv import load_dotenv
 import httpx
 import uvicorn
@@ -1235,26 +1236,87 @@ QUOTE_TTL_SECONDS = 15
 _quote_cache: dict = {"at": 0.0, "prices": {}, "as_of": None}
 
 
+# Yahoo exchange code -> (TradingView prefix, Yahoo ticker suffix). Exchanges that
+# TradingView shares between several Yahoo markets (e.g. Euronext) are left out
+# unless the mapping back is unambiguous.
+_EXCHANGES = {
+    "NMS": ("NASDAQ", ""), "NGM": ("NASDAQ", ""), "NCM": ("NASDAQ", ""),
+    "NYQ": ("NYSE", ""), "ASE": ("AMEX", ""), "PCX": ("AMEX", ""),
+    "LSE": ("LSE", ".L"), "TOR": ("TSX", ".TO"), "VAN": ("TSXV", ".V"),
+    "NSI": ("NSE", ".NS"), "BSE": ("BSE", ".BO"), "JPX": ("TSE", ".T"),
+    "HKG": ("HKEX", ".HK"), "GER": ("XETR", ".DE"), "FRA": ("FWB", ".F"),
+    "PAR": ("EURONEXT", ".PA"), "MIL": ("MIL", ".MI"), "MCE": ("BME", ".MC"),
+    "EBS": ("SIX", ".SW"), "ASX": ("ASX", ".AX"), "SES": ("SGX", ".SI"),
+    "KSC": ("KRX", ".KS"), "SHH": ("SSE", ".SS"), "SHZ": ("SZSE", ".SZ"),
+    "SAO": ("BMFBOVESPA", ".SA"), "NZE": ("NZX", ".NZ"), "STO": ("OMXSTO", ".ST"),
+    "CPH": ("OMXCOP", ".CO"), "HEL": ("OMXHEX", ".HE"), "OSL": ("OSL", ".OL"),
+    "TLV": ("TASE", ".TA"), "JNB": ("JSE", ".JO"), "VIE": ("VIE", ".VI"),
+}
+_US_PREFIXES = {"NASDAQ", "NYSE", "AMEX", "ARCA", "NYSEARCA", "BATS", "CBOE"}
+_FOREX_PREFIXES = {"FX", "FX_IDC", "OANDA", "FOREXCOM"}
+_TV_SUFFIX = {tv: suffix for tv, suffix in _EXCHANGES.values() if suffix}
+_SYMBOL_RE = re.compile(r"^[A-Za-z0-9.\-=^_:&]{1,24}$")
+
+
 def _yahoo_ticker(symbol: str) -> str:
-    ticker = symbol.split(":", 1)[-1]
+    """Turn a TradingView-style symbol ("NASDAQ:AAPL") into Yahoo's ticker ("AAPL").
+    A symbol with no exchange prefix is passed to Yahoo unchanged."""
+    if ":" not in symbol:
+        return symbol.strip()
+    prefix, ticker = symbol.split(":", 1)
+    prefix = prefix.strip().upper()
+    ticker = ticker.strip()
+    if prefix in _FOREX_PREFIXES:
+        return f"{ticker}=X"
+    if prefix in _US_PREFIXES:
+        return ticker.replace(".", "-")
+    if prefix in _TV_SUFFIX:
+        if prefix == "HKEX":
+            ticker = ticker.zfill(4)
+        return ticker.replace(".", "-") + _TV_SUFFIX[prefix]
     if ticker.endswith("USD") and len(ticker) > 3:
         return f"{ticker[:-3]}-USD"
     return ticker
 
 
+def _tradingview_symbol(item: dict):
+    """Map one Yahoo search hit to a TradingView-style symbol, or None if it can't be charted."""
+    ysym, kind, exch = item.get("symbol", ""), item.get("quoteType"), item.get("exchange")
+    if kind == "CRYPTOCURRENCY":
+        return f"COINBASE:{ysym[:-4]}USD" if ysym.endswith("-USD") else None
+    if kind == "CURRENCY":
+        pair = ysym[:-2] if ysym.endswith("=X") else None
+        if not pair:
+            return None
+        return f"FX:{'USD' + pair if len(pair) == 3 else pair}"
+    if kind not in ("EQUITY", "ETF") or exch not in _EXCHANGES:
+        return None
+    prefix, suffix = _EXCHANGES[exch]
+    ticker = ysym[: -len(suffix)] if suffix and ysym.endswith(suffix) else ysym
+    ticker = ticker.replace("-", ".")
+    if prefix == "HKEX":
+        ticker = ticker.lstrip("0") or "0"
+    return f"{prefix}:{ticker}"
+
+
 def _fetch_quote(symbol: str):
+    return _fetch_quote_info(symbol)[:2]
+
+
+def _fetch_quote_info(symbol: str):
+    """(symbol, price, currency); price is None when the lookup fails."""
     try:
         resp = httpx.get(
-            f"https://query1.finance.yahoo.com/v8/finance/chart/{_yahoo_ticker(symbol)}",
+            f"https://query1.finance.yahoo.com/v8/finance/chart/{quote(_yahoo_ticker(symbol), safe='')}",
             params={"interval": "1m", "range": "1d"},
             headers={"User-Agent": "Mozilla/5.0"},
             timeout=6.0,
         )
         resp.raise_for_status()
-        price = resp.json()["chart"]["result"][0]["meta"]["regularMarketPrice"]
-        return symbol, round(float(price), 2)
+        meta = resp.json()["chart"]["result"][0]["meta"]
+        return symbol, round(float(meta["regularMarketPrice"]), 2), meta.get("currency")
     except Exception:
-        return symbol, None
+        return symbol, None, None
 
 
 @app.get("/api/quotes")
@@ -1274,6 +1336,54 @@ def get_quotes():
         merged = {**_quote_cache["prices"], **fresh}
         _quote_cache.update(at=now, prices=merged, as_of=datetime.now(timezone.utc).isoformat())
     return {"prices": _quote_cache["prices"], "as_of": _quote_cache["as_of"], "cached": False}
+
+
+@app.get("/api/search")
+def search_symbols(q: str = ""):
+    """Look up any stock, ETF, crypto or forex pair by name or ticker."""
+    q = q.strip()[:60]
+    if len(q) < 1:
+        return {"results": []}
+    try:
+        resp = httpx.get(
+            "https://query2.finance.yahoo.com/v1/finance/search",
+            params={"q": q, "quotesCount": 20, "newsCount": 0},
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=6.0,
+        )
+        resp.raise_for_status()
+        hits = resp.json().get("quotes", [])
+    except Exception:
+        raise HTTPException(status_code=502, detail="Search is unavailable right now. Try again in a moment.")
+    results, seen = [], set()
+    for item in hits:
+        tv = _tradingview_symbol(item)
+        if not tv or tv in seen:
+            continue
+        seen.add(tv)
+        results.append({
+            "symbol": tv,
+            "name": item.get("longname") or item.get("shortname") or item.get("symbol"),
+            "type": {"EQUITY": "Stock", "ETF": "ETF", "CRYPTOCURRENCY": "Crypto", "CURRENCY": "Forex"}[item["quoteType"]],
+            "exchange": item.get("exchDisp") or item.get("exchange"),
+        })
+    return {"results": results[:10]}
+
+
+@app.get("/api/quote")
+def get_quote(symbols: str = ""):
+    """Latest prices for up to 12 comma-separated symbols (any market)."""
+    wanted = [s.strip() for s in symbols.split(",") if s.strip()][:12]
+    if not wanted or not all(_SYMBOL_RE.match(s) for s in wanted):
+        raise HTTPException(status_code=400, detail="Give up to 12 valid symbols.")
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        found = list(pool.map(_fetch_quote_info, wanted))
+    return {
+        "prices": {sym: px for sym, px, _ in found if px},
+        "currencies": {sym: cur for sym, px, cur in found if px and cur},
+    }
 
 
 @app.post("/api/onboarding")
@@ -1436,8 +1546,8 @@ def check_positions():
     held = [
         symbol
         for symbol, pos in load_state()["paper_account"]["positions"].items()
-        if symbol in QUOTE_SYMBOLS and (pos.get("stop_loss") or pos.get("take_profit"))
-    ]
+        if _SYMBOL_RE.match(symbol) and (pos.get("stop_loss") or pos.get("take_profit"))
+    ][:25]
     # A symbol whose quote fails is skipped: never sell on an old price.
     live = {symbol: price for symbol, price in map(_fetch_quote, held) if price}
 
